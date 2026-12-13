@@ -1139,3 +1139,8 @@ PLAN §3: "Add `pg_trgm` only when a failing test shows it is needed." Three new
 - Most shares are 89–100%, because the catalogue was chosen around threatened species. The note under the tiles says they are not world totals; they must never be quoted as such.
 - `StatIcons.tsx` is deleted (it had no other user).
 - Tests: backend integration test for per-group counts (a regional VU does not count); e2e test in `pages.spec.ts` for the band and the credits.
+
+## D-077 The threatened band gets shorter (2026-12-13, owner request)
+**Context:** the owner found the home page's red band (D-076) too tall. At 1512 px it was 968 px high, more than one screen, and 1573 px at 360 px.
+**Decision:** everything in the band gets smaller in the same proportion; the content and the layout stay. Headline at most 3.5rem (was 5rem). The line under it at most 1.5rem (was 2rem). Tiles 128 px high from `sm` (was 176) and 144 px on phones (was 160). Smaller gaps, section padding and "Take action" button. From `sm` the tile's name and share sit at the top of the tile instead of in the middle, so the hover/focus note at the bottom never covers the share in a shorter tile. Silhouettes sit beside the text, in the tile's upper part.
+**Consequences:** the band is 696 px high at 1512 px and wider (−28%), 864 px at 820 px and 1378 px at 360 px. Silhouettes are smaller.

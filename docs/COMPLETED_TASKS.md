@@ -1,5 +1,21 @@
 # Completed tasks
 
+## 2026-12-13: A shorter threatened band on the home page (owner request, no milestone; D-077)
+
+**Frontend:** `src/components/home/ThreatenedBand.tsx`: smaller headline, line under it, gaps, padding, button and tiles (128 px from `sm`, 144 px on phones). From `sm` the tile text sits at the top, so the hover note below it does not cover the share.
+
+**Docs:** DECISIONS D-077.
+
+**Commands run, with results** (e2e with `E2E_DATABASE_URL` → Postgres.app `wild_e2e`):
+| Command | Result |
+|---|---|
+| frontend: `npm run typecheck`, `npm run lint` | pass (lint: the 2 existing warnings in `scroll-cards.tsx`) |
+| frontend: `npx playwright test e2e/pages.spec.ts -g "home page"` | **6 passed** |
+| frontend: `npx playwright test e2e/release.spec.ts e2e/a11y-extra.spec.ts` (axe, CSP, reflow, keyboard) | **9 passed, 3 skipped**, 0 failed |
+| scratch Playwright measurements of the band on the dev server, before → after | 1512 px: 968 → 696 px high; 820 px: 1150 → 864; 360 px: 1573 → 1378. No horizontal overflow. The hover note no longer covers the share |
+
+**Known gaps:** the full e2e suite was not run, only the home, axe and release specs.
+
 ## 2026-12-13: The home numbers become a red "threatened" band, after the owner's reference (owner request, no milestone; D-076)
 
 The owner sent a reference with world figures. This version follows its layout with this catalogue's own figures (PLAN §4).
