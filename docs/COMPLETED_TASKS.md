@@ -1,5 +1,20 @@
 # Completed tasks
 
+## 2026-12-13: Bigger silhouettes in the threatened band (owner request, no milestone; D-080)
+
+**Frontend:** `src/components/home/ThreatenedBand.tsx`: four tiles a row from `lg` (no six-a-row step at `xl`); the silhouette runs to 8 px from the tile's top, right and bottom edges (6 px on phones); phone tiles 160 px high.
+
+**Docs:** DECISIONS D-080.
+
+**Commands run, with results** (e2e with `E2E_DATABASE_URL` → Postgres.app `wild_e2e`):
+| Command | Result |
+|---|---|
+| frontend: `npm run typecheck`, `npm run lint` | pass (lint: the 2 existing warnings in `scroll-cards.tsx`) |
+| frontend: `npx playwright test e2e/pages.spec.ts e2e/release.spec.ts e2e/a11y-extra.spec.ts` | **29 passed, 3 skipped**, 0 failed |
+| scratch Playwright measurement of each silhouette's drawn size at 360, 820, 1024, 1512 and 1920 px | 1512 px: mammal 91×42 → 210×96, every silhouette 112 px high or ~200 px wide; 360 px: up to 68 px high (was 48). No silhouette overlaps its text. Band: 825 px at 1512 px (was 696), 1474 px at 360 px (was 1378) |
+
+**Known gaps:** the full e2e suite was not run. Between 1024 and about 1250 px the wide animals stay about 100 px wide.
+
 ## 2026-12-13: The band's tiles keep text and silhouette apart (owner request, no milestone; D-079)
 
 **Frontend:** `src/components/home/ThreatenedBand.tsx`: the silhouette is no longer laid over the tile but takes the room the text leaves (to the right from `sm`, above on phones), so the two never overlap; six tiles a row from `xl` instead of seven; shares 2rem below `lg`.

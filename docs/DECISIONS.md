@@ -1162,3 +1162,11 @@ PLAN §3: "Add `pg_trgm` only when a failing test shows it is needed." Three new
 - **Six tiles a row from `xl`, not seven:** a tile is about 221 px wide at full width, enough for the text and a silhouette at least 48 px wide. With 11 groups that is still two rows (6 + 5), so the band keeps its height.
 - **Shares:** 2rem below `lg` (was 2.25rem from `sm`), so the narrowest 3-a-row tiles leave the silhouette some room.
 **Consequences:** between 640 and about 700 px wide a few silhouettes are small (about 30 px). Below and above that range they are at least 26 × 48 px on phones and 48 × 88 px from 700 px. The band's height did not change: 696 px at 1512 px.
+
+## D-080 Bigger silhouettes: four tiles a row, and the silhouette runs to the tile's edges (2026-12-13, owner request)
+**Context:** after D-079 the owner found the silhouettes too small. At six tiles a row a tile is about 221 px wide and the text takes about 100 px of it, so wide animals (mammal, fish, lizard, butterfly) were drawn about 95 × 45 px. On phones every silhouette was at most 48 px high.
+**Decision:**
+- **Four tiles a row from `lg`**, also on wide screens (D-079 had six from `xl`). 11 groups make three rows (4 + 4 + 3).
+- **The silhouette ignores the tile's padding:** it runs to 8 px from the tile's top, right and bottom edges (6 px on phones). The padding still holds the text. Text and silhouette still never overlap (D-079).
+- **Phone tiles 160 px high** (were 144), so the silhouette above the text has more height.
+**Consequences:** at 1512 px every silhouette is 112 px high or about 200 px wide (the mammal went from 91 × 42 to 210 × 96 px). The band is 825 px high at 1512 px and wider: 129 px more than D-077's 696, still 143 px less than the original 968. Phones: silhouettes up to 68 px high (were 48); the band is 1474 px high at 360 px (was 1378). Between 1024 and about 1250 px the tiles are narrower and the wide animals stay about 100 px wide.
