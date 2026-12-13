@@ -69,15 +69,24 @@ export function toPrefixQuery(q: string | undefined): string | null {
   return words.length ? words.map((w) => `${w}:*`).join(' & ') : null;
 }
 
+/** The search text as names are compared with it: lower case, single spaces, trimmed. Null when empty. */
+export function normalizeQuery(q: string | undefined): string | null {
+  const n = (q ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
+  return n || null;
+}
+
 /** Arrays must go through sql.param(): a bare array in drizzle's sql template expands into ($1, $2, ...). */
 export function whereClause(f: ListFilters): SQL {
   const conds: SQL[] = [sql`true`];
   const tsq = toPrefixQuery(f.q);
   if (tsq) {
+    // Names match word by word on prefixes, as written ('simple') or by English stem, so a plural finds its singular
+    // ("elephants" → "elephant", D-074). English stop words drop out of the stemmed query; the 'simple' one keeps them.
     conds.push(sql`(
       to_tsvector('simple', p.accepted_scientific_name) @@ to_tsquery('simple', ${tsq})
       OR EXISTS (SELECT 1 FROM species_names n WHERE n.revision_id = p.revision_id
-                 AND to_tsvector('simple', n.name) @@ to_tsquery('simple', ${tsq})))`);
+                 AND (to_tsvector('simple', n.name) @@ to_tsquery('simple', ${tsq})
+                      OR to_tsvector('english', n.name) @@ to_tsquery('english', ${tsq}))))`);
   }
   if (f.group?.length) conds.push(sql`p.display_group::text = ANY(${sql.param(f.group)}::text[])`);
   if (f.environment?.length) {
@@ -153,6 +162,53 @@ export async function selectCards(db: DbOrTx, f: ListFilters, orderBy: SQL, limi
       ? { storageKey: r.image_key, altText: r.image_alt!, credit: r.image_credit!, license: r.image_license!, width: r.image_width!, height: r.image_height! }
       : null,
   }));
+}
+
+/**
+ * Sort key for `sort=relevance` (D-074), lowest first: 0 a name (common, synonym or scientific) equals the search;
+ * 1 the name shown on the card starts with it; 2 another name starts with it; 3 any other match. Ties go by name.
+ * `q` is a normalizeQuery() result; LIKE wildcards in it are escaped.
+ */
+export function relevanceRank(q: string): SQL {
+  const prefix = `${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+  return sql`CASE
+    WHEN lower(p.accepted_scientific_name) = ${q}
+      OR EXISTS (SELECT 1 FROM species_names n WHERE n.revision_id = p.revision_id AND lower(n.name) = ${q}) THEN 0
+    WHEN ${DISPLAY_NAME} LIKE ${prefix} THEN 1
+    WHEN lower(p.accepted_scientific_name) LIKE ${prefix}
+      OR EXISTS (SELECT 1 FROM species_names n WHERE n.revision_id = p.revision_id AND lower(n.name) LIKE ${prefix}) THEN 2
+    ELSE 3 END`;
+}
+
+/**
+ * Lowest strict word similarity (pg_trgm) for a "did you mean" suggestion. Measured on the dev catalogue (D-074):
+ * "pnda" → "giant panda" 0.38, "pengiun" → "emperor penguin" 0.33, "elefant" → "asian elephant" 0.42; unrelated names
+ * mostly score 0.2 or less.
+ */
+export const SUGGEST_MIN_SIMILARITY = 0.3;
+
+/**
+ * "Did you mean" (D-074): up to `limit` published species whose common name, synonym or scientific name is closest to
+ * `q`, best first. Strict word similarity compares whole words, so "pnda" prefers "panda" to "sunda pangolin"; plain
+ * word similarity breaks ties. Only names of published revisions are read, never a draft's.
+ */
+export async function selectSuggestions(db: DbOrTx, q: string, limit = 3): Promise<Array<{ slug: string; commonName: string | null; scientificName: string }>> {
+  const res = await db.execute<{ slug: string; common_name: string | null; accepted_scientific_name: string }>(sql`
+    WITH p AS (${PUBLISHED}),
+    scored AS (
+      SELECT p.species_id, max(strict_word_similarity(${q}, lower(x.name))) AS score, max(word_similarity(${q}, lower(x.name))) AS loose
+      FROM p CROSS JOIN LATERAL (
+        SELECT n.name FROM species_names n WHERE n.revision_id = p.revision_id
+        UNION ALL SELECT p.accepted_scientific_name
+      ) x
+      GROUP BY p.species_id
+    )
+    SELECT p.slug, cn.name AS common_name, p.accepted_scientific_name
+    FROM scored s JOIN p ON p.species_id = s.species_id ${COMMON_NAME}
+    WHERE s.score >= ${SUGGEST_MIN_SIMILARITY}
+    ORDER BY s.score DESC, s.loose DESC, ${DISPLAY_NAME}, p.slug
+    LIMIT ${limit}`);
+  return res.rows.map((r) => ({ slug: r.slug, commonName: r.common_name, scientificName: r.accepted_scientific_name }));
 }
 
 export async function countCards(db: DbOrTx, f: ListFilters): Promise<number> {

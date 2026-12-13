@@ -49,7 +49,7 @@ import finds the species again later; a profile can go live without it.
 ## Writing content (PLAN §5)
 - **Never invent anything:** no fact, number, source, date or licence. If you cannot check it, leave it out and the page shows "Unknown". Unknown is not zero.
 - **Status:** use the IUCN category with its scope (global or regional), and the assessment date when known. Data Deficient and Not Evaluated are not "low risk". Record a trend only if the source states one.
-- **Population:** keep the unit exactly as the source gives it (mature individuals, breeding pairs, all individuals, or a stated other unit). Also keep:
+- **Population:** keep the unit exactly as the source gives it (mature individuals, breeding pairs, all individuals, or a stated other unit). For another unit, choose the basis `other` and describe the unit in the estimate's `method` (for example "Females nesting each year"): visitors see it as "counted as: …" (D-071). Also keep:
   - the place, and whether the figure counts wild or captive animals
   - the reference year and the uncertainty
   - Never add figures together, and never turn a sighting count into a population.

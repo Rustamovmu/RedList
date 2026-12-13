@@ -1521,7 +1521,9 @@
             "preferred": false
           }
         ],
-        "environments": [],
+        "environments": [
+          "terrestrial"
+        ],
         "assessments": [
           {
             "sourceKey": "wikidata-q33602",
@@ -1584,7 +1586,8 @@
           },
           {
             "sectionKey": "habitat",
-            "sourceKey": "facts-ailuropoda-melanoleuca"
+            "sourceKey": "facts-ailuropoda-melanoleuca",
+            "note": "The environment (land) is taken from these habitats."
           },
           {
             "sectionKey": "threats",
@@ -1697,7 +1700,9 @@
             "preferred": false
           }
         ],
-        "environments": [],
+        "environments": [
+          "terrestrial"
+        ],
         "assessments": [
           {
             "sourceKey": "wikidata-q19939",
@@ -1744,7 +1749,8 @@
           },
           {
             "sectionKey": "habitat",
-            "sourceKey": "facts-panthera-tigris"
+            "sourceKey": "facts-panthera-tigris",
+            "note": "The environment (land) is taken from these habitats."
           },
           {
             "sectionKey": "threats",
@@ -1943,7 +1949,9 @@
             "preferred": false
           }
         ],
-        "environments": [],
+        "environments": [
+          "terrestrial"
+        ],
         "assessments": [
           {
             "sourceKey": "wikidata-q36557",
@@ -1991,7 +1999,8 @@
           },
           {
             "sectionKey": "habitat",
-            "sourceKey": "facts-loxodonta-africana"
+            "sourceKey": "facts-loxodonta-africana",
+            "note": "The environment (land) is taken from these habitats."
           },
           {
             "sectionKey": "threats",
@@ -2185,7 +2194,9 @@
             "preferred": false
           }
         ],
-        "environments": [],
+        "environments": [
+          "terrestrial"
+        ],
         "assessments": [
           {
             "sourceKey": "wikidata-q307157",
@@ -2249,7 +2260,8 @@
           },
           {
             "sectionKey": "habitat",
-            "sourceKey": "facts-gorilla-beringei"
+            "sourceKey": "facts-gorilla-beringei",
+            "note": "The environment (land) is taken from these habitats."
           },
           {
             "sectionKey": "threats",
@@ -2380,7 +2392,9 @@
             "preferred": false
           }
         ],
-        "environments": [],
+        "environments": [
+          "terrestrial"
+        ],
         "assessments": [
           {
             "sourceKey": "wikidata-q599672",
@@ -2427,7 +2441,8 @@
           },
           {
             "sectionKey": "habitat",
-            "sourceKey": "facts-pongo-pygmaeus"
+            "sourceKey": "facts-pongo-pygmaeus",
+            "note": "The environment (land) is taken from these habitats."
           },
           {
             "sectionKey": "threats",
@@ -2531,7 +2546,7 @@
         "names": [
           {
             "language": "en",
-            "name": "Red Panda",
+            "name": "Red panda",
             "nameType": "common",
             "preferred": true
           },
@@ -2560,7 +2575,9 @@
             "preferred": false
           }
         ],
-        "environments": [],
+        "environments": [
+          "terrestrial"
+        ],
         "assessments": [
           {
             "sourceKey": "wikidata-q41960",
@@ -2622,7 +2639,8 @@
           },
           {
             "sectionKey": "habitat",
-            "sourceKey": "facts-ailurus-fulgens"
+            "sourceKey": "facts-ailurus-fulgens",
+            "note": "The environment (land) is taken from these habitats."
           },
           {
             "sectionKey": "threats",
@@ -3220,7 +3238,9 @@
             "preferred": false
           }
         ],
-        "environments": [],
+        "environments": [
+          "terrestrial"
+        ],
         "assessments": [
           {
             "sourceKey": "wikidata-q23907",
@@ -3274,7 +3294,8 @@
           },
           {
             "sectionKey": "habitat",
-            "sourceKey": "facts-acinonyx-jubatus"
+            "sourceKey": "facts-acinonyx-jubatus",
+            "note": "The environment (land) is taken from these habitats."
           },
           {
             "sectionKey": "threats",
@@ -3442,7 +3463,9 @@
             "preferred": false
           }
         ],
-        "environments": [],
+        "environments": [
+          "terrestrial"
+        ],
         "assessments": [
           {
             "sourceKey": "wikidata-q95036",
@@ -3494,7 +3517,8 @@
           },
           {
             "sectionKey": "habitat",
-            "sourceKey": "facts-diceros-bicornis"
+            "sourceKey": "facts-diceros-bicornis",
+            "note": "The environment (land) is taken from these habitats."
           },
           {
             "sectionKey": "threats",
@@ -3809,7 +3833,9 @@
             "preferred": false
           }
         ],
-        "environments": [],
+        "environments": [
+          "terrestrial"
+        ],
         "assessments": [
           {
             "sourceKey": "wikidata-q36101",
@@ -3857,7 +3883,8 @@
           },
           {
             "sectionKey": "habitat",
-            "sourceKey": "facts-phascolarctos-cinereus"
+            "sourceKey": "facts-phascolarctos-cinereus",
+            "note": "The environment (land) is taken from these habitats."
           },
           {
             "sectionKey": "threats",
@@ -3979,7 +4006,9 @@
             "preferred": false
           }
         ],
-        "environments": [],
+        "environments": [
+          "terrestrial"
+        ],
         "assessments": [
           {
             "sourceKey": "wikidata-q194314",
@@ -4027,7 +4056,8 @@
           },
           {
             "sectionKey": "habitat",
-            "sourceKey": "facts-gymnogyps-californianus"
+            "sourceKey": "facts-gymnogyps-californianus",
+            "note": "The environment (land) is taken from these habitats."
           },
           {
             "sectionKey": "threats",
@@ -4144,7 +4174,7 @@
         "names": [
           {
             "language": "en",
-            "name": "Philippine Eagle",
+            "name": "Philippine eagle",
             "nameType": "common",
             "preferred": true
           },
@@ -4529,7 +4559,7 @@
         "names": [
           {
             "language": "en",
-            "name": "Emperor Penguin",
+            "name": "Emperor penguin",
             "nameType": "common",
             "preferred": true
           }
@@ -4698,7 +4728,7 @@
         "names": [
           {
             "language": "en",
-            "name": "Snowy Owl",
+            "name": "Snowy owl",
             "nameType": "common",
             "preferred": true
           },
@@ -5102,7 +5132,7 @@
         "names": [
           {
             "language": "en",
-            "name": "Atlantic Puffin",
+            "name": "Atlantic puffin",
             "nameType": "common",
             "preferred": true
           },
@@ -5366,7 +5396,9 @@
             "preferred": false
           }
         ],
-        "environments": [],
+        "environments": [
+          "terrestrial"
+        ],
         "assessments": [
           {
             "sourceKey": "wikidata-q4504",
@@ -5420,7 +5452,8 @@
           },
           {
             "sectionKey": "habitat",
-            "sourceKey": "facts-varanus-komodoensis"
+            "sourceKey": "facts-varanus-komodoensis",
+            "note": "The environment (land) is taken from these habitats."
           },
           {
             "sectionKey": "threats",
@@ -6204,7 +6237,9 @@
             "preferred": false
           }
         ],
-        "environments": [],
+        "environments": [
+          "terrestrial"
+        ],
         "assessments": [
           {
             "sourceKey": "wikidata-q3007063",
@@ -6252,7 +6287,8 @@
           },
           {
             "sectionKey": "habitat",
-            "sourceKey": "facts-sphenodon-punctatus"
+            "sourceKey": "facts-sphenodon-punctatus",
+            "note": "The environment (land) is taken from these habitats."
           },
           {
             "sectionKey": "threats",
@@ -6362,7 +6398,9 @@
             "preferred": true
           }
         ],
-        "environments": [],
+        "environments": [
+          "terrestrial"
+        ],
         "assessments": [
           {
             "sourceKey": "wikidata-q963997",
@@ -6409,7 +6447,8 @@
           },
           {
             "sectionKey": "habitat",
-            "sourceKey": "facts-phyllobates-terribilis"
+            "sourceKey": "facts-phyllobates-terribilis",
+            "note": "The environment (land) is taken from these habitats."
           },
           {
             "sectionKey": "threats",
@@ -6859,7 +6898,7 @@
         "names": [
           {
             "language": "en",
-            "name": "Lemur Leaf Frog",
+            "name": "Lemur leaf frog",
             "nameType": "common",
             "preferred": true
           },
@@ -6876,7 +6915,9 @@
             "preferred": false
           }
         ],
-        "environments": [],
+        "environments": [
+          "terrestrial"
+        ],
         "assessments": [
           {
             "sourceKey": "wikidata-q16487060",
@@ -6923,7 +6964,8 @@
           },
           {
             "sectionKey": "habitat",
-            "sourceKey": "facts-agalychnis-lemur"
+            "sourceKey": "facts-agalychnis-lemur",
+            "note": "The environment (land) is taken from these habitats."
           },
           {
             "sectionKey": "threats",
@@ -7474,9 +7516,15 @@
         "names": [
           {
             "language": "en",
-            "name": "Beluga",
+            "name": "Great sturgeon",
             "nameType": "common",
             "preferred": true
+          },
+          {
+            "language": "en",
+            "name": "Beluga",
+            "nameType": "common",
+            "preferred": false
           },
           {
             "language": "en",
@@ -7487,12 +7535,6 @@
           {
             "language": "en",
             "name": "Giant Sturgeon",
-            "nameType": "common",
-            "preferred": false
-          },
-          {
-            "language": "en",
-            "name": "Great Sturgeon",
             "nameType": "common",
             "preferred": false
           },
@@ -8300,7 +8342,9 @@
             "preferred": false
           }
         ],
-        "environments": [],
+        "environments": [
+          "terrestrial"
+        ],
         "assessments": [
           {
             "sourceKey": "wikidata-q2297570",
@@ -8347,7 +8391,8 @@
           },
           {
             "sectionKey": "habitat",
-            "sourceKey": "facts-bombus-affinis"
+            "sourceKey": "facts-bombus-affinis",
+            "note": "The environment (land) is taken from these habitats."
           },
           {
             "sectionKey": "threats",
@@ -8490,7 +8535,9 @@
             "preferred": false
           }
         ],
-        "environments": [],
+        "environments": [
+          "terrestrial"
+        ],
         "assessments": [
           {
             "sourceKey": "wikidata-q152856",
@@ -8538,7 +8585,8 @@
           },
           {
             "sectionKey": "habitat",
-            "sourceKey": "facts-dryococelus-australis"
+            "sourceKey": "facts-dryococelus-australis",
+            "note": "The environment (land) is taken from these habitats."
           },
           {
             "sectionKey": "threats",
@@ -9235,7 +9283,9 @@
             "preferred": false
           }
         ],
-        "environments": [],
+        "environments": [
+          "terrestrial"
+        ],
         "assessments": [
           {
             "sourceKey": "wikidata-q179959",
@@ -9298,7 +9348,8 @@
           },
           {
             "sectionKey": "habitat",
-            "sourceKey": "facts-strigops-habroptila"
+            "sourceKey": "facts-strigops-habroptila",
+            "note": "The environment (land) is taken from these habitats."
           },
           {
             "sectionKey": "threats",

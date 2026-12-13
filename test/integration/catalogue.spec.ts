@@ -78,6 +78,46 @@ describe('GET /species', () => {
     expect(await slugs('?q=%26%7C!:*')).toHaveLength(6); // punctuation only: no tsquery injection, no filter
   });
 
+  // D-074: plural forms, ranking by match quality, and "did you mean" for misspellings.
+  it('finds a name from its plural (English stems of common names)', async () => {
+    expect(await slugs('?q=birds')).toEqual(['fictus-regionalis']);
+    expect(await slugs('?q=lizards')).toEqual(['fictus-captivus']);
+    expect(await slugs('?q=beasts')).toEqual(['fictus-exemplaris']);
+    expect(await slugs('?q=the%20birds')).toEqual(['fictus-regionalis']); // an English stop word does not block the match
+  });
+
+  it('sorts by relevance: names that start with the query first, then the rest by name', async () => {
+    expect(await slugs('?q=example&sort=relevance')).toEqual([
+      'fictus-exemplaris', // Example beast
+      'fictus-marinus', // Example reef fish
+      'fictus-captivus', // Captive example lizard
+      'fictus-generalis', // Generalized example beetle
+      'fictus-occultus', // Hidden example frog
+      'fictus-regionalis', // Regional example bird
+    ]);
+    // An exact name comes before a longer one that starts the same way.
+    expect((await slugs('?q=fictus%20regionalis&sort=relevance'))[0]).toBe('fictus-regionalis');
+    // Without a query, relevance is name order.
+    expect(await slugs('?sort=relevance')).toEqual(await slugs(''));
+  });
+
+  it('suggests published names for a misspelling that matches nothing, never a draft name', async () => {
+    // "rgionalis": neither a prefix nor an English stem of any name (the stemmer turns "regionlis" into "region", which matches).
+    const typo = (await http().get('/api/v1/species?q=rgionalis').expect(200)).body;
+    expect(typo.total).toBe(0);
+    expect(typo.suggestions).toEqual([{ slug: 'fictus-regionalis', commonName: 'Regional example bird (fixture)', scientificName: 'Fictus regionalis' }]);
+    // A search with results, or with nothing close, suggests nothing.
+    expect((await http().get('/api/v1/species?q=reef').expect(200)).body.suggestions).toEqual([]);
+    expect((await http().get('/api/v1/species?q=zzzzzz').expect(200)).body.suggestions).toEqual([]);
+    expect((await http().get('/api/v1/species').expect(200)).body.suggestions).toEqual([]);
+    // When a filter, not the spelling, is why nothing matched, there is nothing to suggest.
+    const filtered = (await http().get('/api/v1/species?q=reef&group=bird').expect(200)).body;
+    expect(filtered).toMatchObject({ total: 0, suggestions: [] });
+    // Draft names stay private: the draft-only species and the pending rename of fictus-marinus.
+    expect((await http().get('/api/v1/species?q=draftonli').expect(200)).body.suggestions).toEqual([]);
+    expect((await http().get('/api/v1/species?q=leeky%20draft').expect(200)).body.suggestions).toEqual([]);
+  });
+
   it('filters by group and environment; values within a filter are OR, filters are AND', async () => {
     expect(await slugs('?group=bird')).toEqual(['fictus-regionalis']);
     expect(await slugs('?group=bird,fish')).toEqual(['fictus-marinus', 'fictus-regionalis']);
@@ -138,6 +178,17 @@ describe('GET /filters', () => {
     expect(f.categories.find((c: { value: string }) => c.value === 'VU').count).toBe(0);
     expect(f.regions.map((r: { slug: string }) => r.slug)).not.toContain('peru');
     expect(f.regions.map((r: { slug: string }) => r.slug)).toContain('fiji');
+  });
+
+  it('counts threatened species per group on the headline (global) assessment (D-076)', async () => {
+    type Group = { value: string; count: number; threatened: number };
+    const f = (await http().get('/api/v1/filters').expect(200)).body as { threatened: number; groups: Group[] };
+    const threatened = (v: string) => f.groups.find((g) => g.value === v)?.threatened;
+    expect([threatened('mammal'), threatened('reptile')]).toEqual([1, 1]); // EN and CR
+    expect(threatened('bird')).toBe(0); // VU only in a regional assessment; its global one is LC
+    expect(threatened('coral')).toBe(0); // the draft does not count
+    expect(f.groups.reduce((n, g) => n + g.threatened, 0)).toBe(f.threatened);
+    expect(f.groups.every((g) => g.threatened <= g.count)).toBe(true);
   });
 
   it("illustrates a group with the photo its species card shows, null without one, and drops it on takedown", async () => {

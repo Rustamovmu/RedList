@@ -19,14 +19,14 @@ flowchart LR
 - **Production:** Nginx in front of the same two apps, on private Docker networks, with the database reachable only by the API. See the diagram in `DEPLOYMENT.md`.
 - **Security headers:** the web app sets a nonce CSP per page request (`src/proxy.ts`); the API sets a deny-all CSP in production; Nginx sets HSTS (DECISIONS D-029).
 - **Contracts:** backend `npm run openapi:export` writes `openapi.json`. Frontend `npm run contracts:generate` writes `src/contracts/api.d.ts`. Types are never written by hand.
-- **Caching:** the web app fetches published data with tags `species:<slug>`, `catalogue` and `region:<slug>`. The API revalidates those tags after each publication change.
+- **Caching:** the web app fetches published data with tags `species:<slug>`, `catalogue` and `region:<slug>`. The API revalidates those tags after each publication change, and retries a call that failed for a reason that may pass; cached reads also expire after an hour as a backstop (DECISIONS D-071).
 - **Publication boundary:** every public read goes through `species.published_revision_id` (see `DATABASE.md`).
 
 ## Public pages (`RedList-frontend/src/app`)
 
 | Route | Purpose (PLAN §4) | Status |
 |---|---|---|
-| `/` | Home: hero, search, browse by group and environment, threatened species, places, "in this catalogue" stats | **done** (M2, M4): the hero is the owner's collage (D-041), with no caption (D-055). A full-screen filmstrip of threatened species after the numbers (`SpeciesStrip`, D-067, which replaced the photo wall of D-063), then a globe with one pin per species on a place where it lives (`SpeciesGlobe`, D-064). "How we source facts" shows its three rules, then four threatened species, as large pinned photo cards (`SourceCards`, D-068) |
+| `/` | Home: hero, search, browse by group and environment, threatened species, places, "in this catalogue" stats | **done** (M2, M4): the hero is the owner's collage (D-041), with no caption (D-055). Since D-075 the order is: hero and search, numbers, threatened species, animal groups, where they live, a globe with one pin per species on a place where it lives (`SpeciesGlobe`, D-064), "How we source facts" as three large pinned photo cards (`SourceCards`, D-068), Compare and help. The photo strip (D-067) and the source section's species cards were removed in D-075. Since D-076 the numbers are a red band (`ThreatenedBand`): threatened species in this catalogue, overall and per animal group, with public-domain silhouettes credited on /credits |
 | `/species` | Explore: search, filters, sort and page held in the URL; mobile filter drawer, chips, reset, empty and error states | **done** (M2) |
 | `/species/[slug]` | Profile: the eight questions, from "What is it?" to "How do we know?" | **done** (M1–M3): eight sections, Add to compare, related species, map with range list and region links, support links, photo (M4); its credit and licence are listed under Sources, not under the photo (D-055) |
 | `/compare?species=a,b,c` | Compare up to 3, with no scores and no mixed units; table on desktop, stacked on mobile | **done** (M2) |
@@ -40,7 +40,7 @@ flowchart LR
 | all pages | Accessibility (axe, keyboard), nonce CSP | **done** (M5): `e2e/release.spec.ts` |
 | not-found, error | Fallback pages | **done** |
 
-Navigation: Explore · Map · Compare · About, then Sign in (or who is signed in; D-066). The support directory is linked from the footer and from species context.
+Navigation: Explore · Map · Compare · About, then Sign in (or who is signed in; D-066). From md up, a Search button before Explore opens a search panel that suggests species as you type (D-074); on phones the Explore search box does. The support directory is linked from the footer and from species context.
 
 ## Staff area (`/admin`, same Next.js app)
 
@@ -67,8 +67,8 @@ Navigation: Explore · Map · Compare · About, then Sign in (or who is signed i
 |---|---|
 | `GET /health/live`, `GET /health/ready` | **done** |
 | `GET /species/:slug` | **done** (M1) |
-| `GET /species` (q, filters, sort, page, pageSize ≤ 48) | **done** (M2). Card images carry the original `width` and `height` (D-063) |
-| `GET /filters` (each group carries an `example` photo for its home tile, D-037) | **done** (M2; example 2026-11-22) |
+| `GET /species` (q, filters, sort, page, pageSize ≤ 48) | **done** (M2). Card images carry the original `width` and `height` (D-063). `sort=relevance`, plural matching and "did you mean" `suggestions` (D-074) |
+| `GET /filters` (each group carries an `example` photo for its home tile, D-037, and its `threatened` count, D-076) | **done** (M2; example 2026-11-22; threatened per group 2026-12-13) |
 | `GET /compare?species=a,b,c` (max 3, 400 otherwise) | **done** (M2) |
 | `GET /regions/:slug` | **done** (M3) |
 | `GET /map?bbox&group&category&species` (antimeridian-aware, capped), `GET /map/basemap` | **done** (M3, D-016) |

@@ -13,6 +13,7 @@ PostgreSQL 16 + PostGIS 3.4. Schema: `src/db/schema.ts`. Migrations: `drizzle/`.
 | `0006_staff_devices.sql` | Generated (2026-11-24, D-061): new table `staff_devices` (user, SHA-256 of the device token, created, last used, expiry; cascades with the user) |
 | `0007_visitor_accounts.sql` | Generated (2026-11-25, D-066): new tables `public_users` (email, name, Argon2id hash, created) and `public_sessions` (user, SHA-256 of the session token, CSRF token, created, last used, expiry; cascades with the user) |
 | `0008_visitor_account_rules.sql` | Hand-written (D-066): visitor emails stored trimmed and in lower case, names trimmed and 1 to 80 characters; trigger `account_email_once` on both `public_users` and `staff_users`, so one email is never both a staff and a visitor account (advisory lock per address, raised as 23505) |
+| `0009_search.sql` | Hand-written (2026-12-13, D-074): GIN index on `to_tsvector('english', species_names.name)` (plurals of common names), and `CREATE EXTENSION pg_trgm` for "did you mean" suggestions. The suggestion query scans the names of published revisions with `strict_word_similarity` and runs only when a search matches nothing |
 
 ## Model
 

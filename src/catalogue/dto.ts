@@ -251,12 +251,24 @@ export class SpeciesCardDto {
   @ApiProperty({ type: CardImageDto, nullable: true }) image!: CardImageDto | null;
 }
 
+/** A published species offered as "did you mean" for a search that matched nothing (D-074). */
+export class SuggestionDto {
+  @ApiProperty() slug!: string;
+  @ApiProperty({ type: String, nullable: true }) commonName!: string | null;
+  @ApiProperty() scientificName!: string;
+}
+
 export class SpeciesListDto {
   @ApiProperty({ type: [SpeciesCardDto] }) items!: SpeciesCardDto[];
   @ApiProperty() page!: number;
   @ApiProperty() pageSize!: number;
   @ApiProperty() total!: number;
   @ApiProperty() totalPages!: number;
+  @ApiProperty({
+    type: [SuggestionDto],
+    description: 'Up to 3 published species with a similar name, when the search text (at least 3 characters) matches none. Otherwise empty.',
+  })
+  suggestions!: SuggestionDto[];
 }
 
 export class FacetDto {
@@ -273,6 +285,7 @@ export class GroupExampleDto {
 }
 
 export class GroupFacetDto extends FacetDto {
+  @ApiProperty({ description: 'Published species of the group whose headline category is CR, EN or VU (D-076)' }) threatened!: number;
   @ApiProperty({
     type: GroupExampleDto,
     nullable: true,

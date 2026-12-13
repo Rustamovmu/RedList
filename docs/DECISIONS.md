@@ -1031,3 +1031,111 @@ While that was in progress the owner asked to use the OpenStreetMap map (openstr
 - **Colour and size:** the lime W's and the surrounding text colour stay as in D-043, so the letters are still one text run named "Wildward". A serif looks smaller than Quicksand at the same size, so the wordmark grows: 1.75 rem in the header (1.5 rem below 340 px) and 2.25 rem in the footer.
 - **Tab and touch icons** (D-045): `icon.svg` draws the new mark with heavier strokes on the dark tile. `favicon.ico` (16/32/48) and `apple-icon.png` (180, full-bleed) are rendered from it in headless Chrome.
 **Consequences:** the font file is about the same size as Quicksand's. If the owner knows the image's exact font and it has an allowed licence, swap the package and the `--font-logo` token; nothing else changes. The image's off-white letters are drawn in the site's white.
+
+## D-071 Stale public pages, "other unit" and the Compare place row (2026-12-13, owner request: review fixes, step 1)
+**Context:** a review of the dev site found three bugs:
+- **Stale pages.** Explore's header said "181 species" (from `GET /filters`) while its list said "81 species match". The Indonesia page listed 4 species while the home page counted 27. Every server fetch was cached with no expiry (`revalidate: false`), so a page changed only when the API's call to `/api/revalidate` arrived. The calls made while batch 3 (D-069) was published had failed, and a failed call was only logged. A manual call with the `catalogue` tag fixed both pages at once, so the mechanism itself works.
+- **"other unit".** An estimate whose basis is `other` was shown as "1,864 other unit" (giant panda) on the profile's key fact and in Compare. The editor's description of the unit is in the estimate's method (giant panda, hawksbill) or, for four turtle estimates, in its uncertainty note.
+- **Compare "Where it lives".** A species without an environment showed "Unknown" right above its list of countries, which reads as a contradiction.
+**Decision:**
+- **Retries (API).** `RevalidationService` still waits for the first call only, so a publish is no slower. A call that may pass later (network error, timeout, HTTP 429 or 5xx) is retried in the background after 5 s, 30 s and 2 minutes, with unref'd timers. Other answers (400, 401, 404: wrong secret or tags) are not retried, because retrying cannot help. Each retry is logged.
+- **Backstop (web).** `apiGet` caches reads for at most an hour (`revalidate: 3600`) unless a caller asks otherwise. Tag revalidation stays the way changes appear at once. The hour only bounds how long a page can stay stale when every call fails, for example when the web app is down during a bulk publish. PLAN §3 says "no time-based staleness window"; this does not add one for a successful publish, it caps the window of a failed one.
+- **Units in words.** `unitOf()` in `lib/labels.ts` names what an estimate counts. The three fixed bases keep their labels. For `other` it shows "counted as: " and the method, or, without a method, the uncertainty note, as the editor wrote it. The profile list does not repeat that text as a chip or as "Uncertainty:". On the key fact the description gets its own smaller line under the figure, because it can be a long sentence. The backend's comparability message keeps "another unit".
+- **Compare.** "Where it lives" has two labelled lines: "Environment: …" (or "not recorded") and "Places: …" (or "Countries and seas not yet documented", or the withheld-locations line).
+- **Fixture.** The synthetic `fictus-generalis` beetle gets a wild, global "at least 120" estimate in an `other` unit ("Adults seen at light traps in one season (synthetic)"), in place of its explicit "Unknown", so e2e covers the wording.
+**Consequences:**
+- A page can be up to an hour stale only if every revalidation call for a change fails; a server restart still clears the cache at once.
+- Editors should describe an `other` unit in the method field (ADMIN_GUIDE).
+- New tests: `test/unit/revalidation.spec.ts` (9), and an e2e test in `content.spec.ts` for the unit wording and the place row.
+
+## D-072 Catalogue gaps from the review: environments, names, the status sheet and support candidates (2026-12-13, owner request: review fixes, step 2)
+**Context:** the review measured, through the public API, these content gaps:
+- 17 published species with no environment ("Environment unknown" on the tiger, Bornean orangutan, Komodo dragon and others);
+- six preferred common names in Title Case ("Red Panda", "Lemur Leaf Frog") where every other name is in sentence case;
+- the sturgeon *Huso huso* listed as "Beluga", which most readers take for the whale;
+- no assessment date on any status, and no support organizations.
+Batch 1 (D-027, M4) set environments only from GBIF's WoRMS flags, which cover marine and freshwater species. Its land species therefore got none, although each has cited habitats.
+**Decision:**
+- **Environments from cited habitats.** A batch-1 species with no environment gets "terrestrial" when at least one of its cited habitats is clearly on land (forest of any kind, savanna, grassland, scrub, desert, tundra) and none is in water. Mangrove, small islands and burrows are not read as an environment: a tiger in mangroves is still a land animal. The habitat citation gets the note "The environment (land) is taken from these habitats." This applies to 17 species (16 published plus the archived Lord Howe Island stick insect). The snow leopard (pilot) cites no habitat, so it stays without one.
+- **Names.** The six preferred names become sentence case, keeping proper nouns: Red panda, Philippine eagle, Emperor penguin, Snowy owl, Atlantic puffin, Lemur leaf frog. Alternate names stay as their sources spell them; they appear only in the profile's "Also called" line.
+- ***Huso huso*:** the preferred name becomes "Great sturgeon". It is already in the file as an alternate name and is listed by GBIF from the IUCN Red List, ITIS and WoRMS (read 2026-12-13). "Beluga" stays as an alternate name, so a search for "beluga" still finds it. "Beluga sturgeon" is not used, because none of the sources in GBIF's list gives it.
+- **Drafts only.** The changes are in `catalogue/batch-1.json`. `npm run import -- catalogue/batch-1.json --apply` made 22 drafts with 41 section changes, and re-applying made none. Publishing is the owner's step (an admin password), limited to the 21 published species.
+- **Status sheet.** `npm run status:sheet` rebuilt `docs/launch/status-check.csv` for all 181 published species (it had 43; the two archived species dropped out). Nothing is filled in: checking IUCN by hand is the owner's task (D-032).
+- **Support candidates.** `docs/launch/SUPPORT_CANDIDATES.md` lists 14 organizations whose names tie them to species of this catalogue, with each website's answer to one automated request. The agent reviewed none of them and adds none: choosing and approving is the owner's (D-018).
+**Consequences:**
+- After publishing, 16 more profiles show "Land" in their key facts, cards and Compare, and the Environment filter counts change.
+- The "Beluga" profile and card read "Great sturgeon". To go back, set "Beluga" as preferred again in the file and re-import.
+- Assessment dates and support links stay missing until the owner fills in the sheet and the directory.
+
+## D-073 Compact picture headers on Explore, Map and Compare (2026-12-13, owner request: review fixes, step 3)
+**Context:** since D-053 every picture header is at least `max(34rem, 80svh)` tall. On a 1440 × 900 laptop, Explore's first results, the Map page's map and Compare's table started at or below the bottom of the first screen; D-053 recorded this for Explore. The owner asked for the headers to be shorter on these three pages, and for the pictures to stay as they are (D-048, D-050, D-051).
+**Decision:**
+- `PageHeader` gains `compact`. With a picture it keeps the photo, its crop and the gradients, but:
+  - the band is as tall as its text, with at least `max(24rem, 44svh)` from `md` up;
+  - it has less padding;
+  - it uses the regular `h-page` title size, not the larger one over photos (D-054);
+  - the lead stays white at the regular lead size, up to 66ch wide, so it takes fewer lines.
+- Explore, Map and Compare use it. About keeps the tall hero: it is a page to read, not a tool. Pages without a picture are unchanged.
+**Consequences:**
+- Measured on the dev server:
+  - at 1440 × 900 the headers went from 720 px to 467 px (Explore), 412 px (Map) and 396 px (Compare);
+  - the first result card, the map and the compare table now start at 573, 536 and 453 px;
+  - at 1280 × 720, 390 × 844 and 360 × 740 each tool also starts in the first screen, with no horizontal overflow.
+- Less of each picture shows. The crops are unchanged and still centre the animals.
+- New e2e test in `pages.spec.ts`: on desktop each tool starts in the top 70% of the screen, and on a phone within the first screen. With the tall header Explore's results started at 697 px of 800 and the test failed, as intended.
+
+## D-074 Search: best match first, plurals, "did you mean" and suggestions while typing (2026-12-13, owner request: review fixes, step 4)
+**Context:** on the dev catalogue (181 species) the review found that:
+- "elephants" and "pnda" found nothing;
+- "tiger" listed the Monarch butterfly before the Tiger, because results were sorted by name only;
+- search existed only on the home page and Explore, with no help while typing.
+PLAN §3: "Add `pg_trgm` only when a failing test shows it is needed." Three new tests in `catalogue.spec.ts` (plural, relevance and misspelling) failed before this change.
+**Decision:**
+- **Plurals.** A common name also matches by English stem (`to_tsvector('english', name)`), beside the 'simple' word-prefix match, so "elephants" finds "elephant". Scientific names keep the 'simple' match only. Migration `0009_search.sql` adds a GIN index for it. An English stop word ("the birds") drops out of the stemmed query.
+- **Best match.** New sort `relevance` on `GET /species`. Order: a name equal to the search; then the card's name starting with it; then another name starting with it; then any other match; ties by name. Without `q` it is name order. Explore's default sort is now "Best match", so a typed search ranks by relevance. Without a search the list stays alphabetical as before. The URL omits the default.
+- **Did you mean.** When the search text (at least 3 characters) matches no published species, the list response's new `suggestions` holds up to 3 published species with the closest name.
+  - Measure: strict trigram word similarity (`pg_trgm`), at least 0.3, plain word similarity as the tie-break.
+  - Measured on the dev catalogue: "pnda" gives Giant panda and Red panda. Plain word similarity had put Sunda pangolin first.
+  - Only names of published revisions are read. When a filter, not the spelling, is why nothing matched, nothing is suggested.
+  - `pg_trgm` ships with PostgreSQL and is a trusted extension, so the database owner can create it; the production image and CI use the same PostgreSQL.
+  - Explore's empty state links the suggestions.
+- **Suggestions while typing.** `SpeciesCombobox` is an ARIA 1.2 combobox with a listbox. It asks `GET /api/v1/species?q=…&sort=relevance&pageSize=6` after a 150 ms pause, from 2 characters, and shows each match's photo (whole, D-039), names and status. Without matches it offers the "did you mean" names. Arrow keys, Enter and Escape work, and results are announced through a polite live region. Enter with nothing chosen submits the form as before, so search still works without JavaScript.
+  - **Explore:** the search box suggests species on every screen size.
+  - **Header, from md up:** "Search" (icon; the word from xl) before Explore opens a native modal `<dialog>` with the same box. "/" opens it. Escape closes it and returns focus to the button. A new page closes it.
+  - **Phones:** no header button. At 360 px neither header row has room for a 44 px button, even with tighter gaps (measured), and the owner kept the links visible (D-049). Phone visitors search on Explore, one tap away.
+  - **Compare counter:** from md up it shows "2 of 3" until xl ("Comparing" stays in its accessible name), so the row holds Search at 1024 px.
+- **`PageHeader`** no longer clips its content, only its picture or arcs layer, and sits at `z-10`, so the suggestions drop down over the page below it.
+**Consequences:**
+- API: `sort=relevance` and `suggestions` on the list response (`openapi.json` and the frontend contracts regenerated).
+- The browser calls `/api/v1/species` while a visitor types: one request per pause, cancelled when superseded. Nothing is stored and nothing leaves our origin.
+- The home page's search box is unchanged: it still submits to Explore, which ranks results and offers "did you mean".
+- Tests: 3 new in `catalogue.spec.ts`; new `e2e/search.spec.ts` (4 tests per project, including axe with the panel open).
+
+## D-075 A shorter home page: the ways in first, the globe kept, the photo strip removed (2026-12-13, owner request: review fixes, step 5)
+**Context:** the home page was 14,292 px tall at 1440 × 900, about 16 screens. The order was: hero, numbers, the photo strip (D-067), the globe (D-064), seven pinned source cards (three rules and four species, D-068), and only then the threatened species, the animal groups, Compare, places and help. A visitor who wanted to browse by group had to scroll about ten screens. The owner chose to keep the globe and drop the strip.
+**Decision:**
+- **Order:** hero and search; the numbers; threatened species; browse by animal group; where they live (environments and places); the globe; how we source facts; Compare; the help panel.
+- **Removed:**
+  - the photo strip and its code: `SpeciesStrip`, the vendored `filmstrip-scrub` component and its hooks, and `lib/utils.ts`, whose only user it was. They are in git history (frontend commit `9aa52b0`) and in `~/Documents/component-kits`.
+  - the four species cards after the three rules in "How we source facts": they were not about sourcing. The three rule cards stay as D-068 made them.
+- **Globe placeholder:** until the globe is drawn, its space shows a quiet outline of a globe instead of an empty black block.
+- Photo picks are otherwise unchanged (`photoPicker`, D-038); with the strip gone, its ten photos are free for the globe.
+**Consequences:**
+- Measured on the dev catalogue: 10,432 px at 1440 × 900 (11.6 screens, was 14,292) and 12,795 px at 390 × 844. "Browse by animal group" starts at 2,006 px. No horizontal overflow and no console errors.
+- D-067 (strip) is withdrawn; D-068's species cards (2026-11-26) are withdrawn; the `@theme static` block stays for the globe.
+- New e2e test in `pages.spec.ts` for the order, the absent strip and the three rule cards.
+
+## D-076 The home numbers become a red "threatened" band after the owner's reference (2026-12-13, owner request)
+**Context:** the owner asked for the numbers under the hero (four line icons: species, threatened, places, groups) to look like a reference they sent: a red band headed "More than 50,630 species are threatened with extinction", a row of tiles with each group's share threatened and a silhouette, and a "Take action" button. Its figures are world totals. PLAN §4 allows only database figures labelled "in this catalogue", and `GET /filters` gave the threatened count for the whole catalogue but not per group.
+**Decision:**
+- **API:** each group in `GET /filters` carries `threatened`: its published species whose headline category is CR, EN or VU, counted the same way as the overall `threatened`.
+- **Band (`ThreatenedBand`):** "{n} species / are threatened with extinction", then "That is {p}% of the {total} species in this catalogue." One tile per group with species, largest group first: name, share threatened, silhouette. Tiles in the last row stretch, as in the reference: two per row on phones, then three, four, and seven from `xl`. Under the tiles: "These are not totals for the world." Then "Take action" (to `/support`) beside a line about the support directory.
+- **Shares:** whole percentages that never round a part up to 100% or down to 0% (199 of 200 is 99%).
+- **Tiles:** each links to that group's threatened species. On hover or focus a note gives the count behind the share ("71 of 77 mammals in this catalogue are threatened"); the link's name carries the same words after the visible text. If a cached response has no per-group count, the band shows no tiles rather than a guess.
+- **Colours:** new tokens `alarm`, `alarm-deep`, `alarm-deeper`, `alarm-ink` and `alarm-cta` (contrast in `globals.css`; white text at least 5.1:1). The hero curve now ends in the band's red.
+- **Silhouettes:** 11 files in `public/silhouettes/`, from PhyloPic, public domain only (10 × CC0, 1 × Public Domain Mark), recoloured, each with a provenance comment. `src/lib/silhouettes.ts` lists their taxon, artist, licence and source, and `/credits` shows them under "Silhouettes". Where PhyloPic had one, the drawing is of a species in this catalogue (Komodo dragon, Andean condor, golden poison frog, great white shark, monarch, coconut crab, Atlantic horseshoe crab, a tiger subspecies); otherwise it is a close relative.
+**Consequences:**
+- The band no longer shows "Countries, seas and oceans" or "Animal groups". Places and groups have their own sections below.
+- Most shares are 89–100%, because the catalogue was chosen around threatened species. The note under the tiles says they are not world totals; they must never be quoted as such.
+- `StatIcons.tsx` is deleted (it had no other user).
+- Tests: backend integration test for per-group counts (a regional VU does not count); e2e test in `pages.spec.ts` for the band and the credits.

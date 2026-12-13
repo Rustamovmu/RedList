@@ -163,10 +163,15 @@ export const FIXTURE_SPECIES: FixtureSpecies[] = [
     environments: ['terrestrial'],
     editorial: {
       overview: `${NOTE} A location-sensitive beetle whose range is published only at whole-country level.`,
-      population: { unknown: true, note: 'No estimate exists in the (synthetic) source.' },
     },
     assessments: [{ scope: 'global', category: 'NT', trend: 'unknown', assessedOn: '2022-02-01' }],
-    estimates: [],
+    // A figure in a unit of its own (basis "other"), named in the method: pages show it as written (D-071).
+    estimates: [
+      {
+        scope: 'global', context: 'wild', basis: 'other', form: 'at_least', minValue: '120', referenceStart: '2020-01-01', referenceEnd: '2020-12-31',
+        method: 'Adults seen at light traps in one season (synthetic)',
+      },
+    ],
     regions: [{ slug: 'ethiopia' }],
     habitats: [],
     threats: [],

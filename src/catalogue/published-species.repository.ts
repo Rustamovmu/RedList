@@ -4,7 +4,9 @@ import { domainOf } from '../common/url';
 import { Db, InjectDb } from '../db/db.module';
 import * as s from '../db/schema';
 import { CURRENT_EDITORIAL_VERSION, Editorial, parseEditorial } from '../editorial/editorial-schema';
-import { CARD_IMAGE, COMMON_NAME, countCards, DISPLAY_NAME, HEADLINE, ListFilters, PUBLISHED, selectCards, SEVERITY } from './catalogue-sql';
+import {
+  CARD_IMAGE, COMMON_NAME, countCards, DISPLAY_NAME, HEADLINE, ListFilters, normalizeQuery, PUBLISHED, relevanceRank, selectCards, selectSuggestions, SEVERITY,
+} from './catalogue-sql';
 import {
   FacetDto, FiltersDto, GroupExampleDto, HabitatFacetDto, PhotoCreditDto, PublicSourceDto, RangeValueDto, RegionFacetDto, RegionLinkDto, SitemapDto, SpeciesCardDto,
   SpeciesListDto, SpeciesProfileDto,
@@ -220,13 +222,32 @@ export class PublishedSpeciesRepository {
 
   // ---------- M2: lists, filters, related ----------
 
-  async list(f: ListFilters & { sort?: 'name' | 'status' | 'reviewed'; page?: number; pageSize?: number }): Promise<SpeciesListDto> {
+  async list(f: ListFilters & { sort?: 'name' | 'status' | 'reviewed' | 'relevance'; page?: number; pageSize?: number }): Promise<SpeciesListDto> {
     const page = f.page ?? 1;
     const pageSize = Math.min(f.pageSize ?? 24, MAX_PAGE_SIZE);
+    const q = normalizeQuery(f.q);
     const order =
-      f.sort === 'status' ? sql`${SEVERITY}, ${DISPLAY_NAME}` : f.sort === 'reviewed' ? sql`p.published_at DESC NULLS LAST` : DISPLAY_NAME;
+      f.sort === 'status'
+        ? sql`${SEVERITY}, ${DISPLAY_NAME}`
+        : f.sort === 'reviewed'
+          ? sql`p.published_at DESC NULLS LAST`
+          : f.sort === 'relevance' && q
+            ? sql`${relevanceRank(q)}, ${DISPLAY_NAME}`
+            : DISPLAY_NAME;
     const [items, total] = await Promise.all([selectCards(this.db, f, order, pageSize, (page - 1) * pageSize), countCards(this.db, f)]);
-    return { items, page, pageSize, total, totalPages: Math.max(1, Math.ceil(total / pageSize)) };
+    return { items, page, pageSize, total, totalPages: Math.max(1, Math.ceil(total / pageSize)), suggestions: await this.suggestFor(f, q, total) };
+  }
+
+  /**
+   * "Did you mean" (D-074) for a search that found nothing because of its spelling: only when the search text alone
+   * matches no published species (if it does, the other filters are why nothing matched), and the text has at least
+   * three characters.
+   */
+  private async suggestFor(f: ListFilters, q: string | null, total: number) {
+    if (total > 0 || !q || q.length < 3) return [];
+    const filtered = Boolean(f.group?.length || f.environment?.length || f.category?.length || f.region?.length || f.habitat?.length || f.trend?.length);
+    if (filtered && (await countCards(this.db, { q: f.q })) > 0) return [];
+    return selectSuggestions(this.db, q);
   }
 
   async filters(): Promise<FiltersDto> {
@@ -234,7 +255,11 @@ export class PublishedSpeciesRepository {
     const [totals, groups, envs, cats, trends, regions, habitats, examples] = await Promise.all([
       q<{ total: number; threatened: number }>(sql`
         SELECT count(*)::int AS total, count(*) FILTER (WHERE ha.category IN ('CR','EN','VU'))::int AS threatened FROM p ${HEADLINE}`),
-      q<{ value: string; count: number }>(sql`SELECT p.display_group::text AS value, count(*)::int AS count FROM p GROUP BY 1`),
+      // Threatened per group on the headline assessment, as `threatened` above (D-076).
+      q<{ value: string; count: number; threatened: number }>(sql`
+        SELECT p.display_group::text AS value, count(*)::int AS count,
+               count(*) FILTER (WHERE ha.category IN ('CR','EN','VU'))::int AS threatened
+        FROM p ${HEADLINE} GROUP BY 1`),
       q<{ value: string; count: number }>(sql`
         SELECT e.environment::text AS value, count(*)::int AS count FROM p JOIN species_environments e ON e.revision_id = p.revision_id GROUP BY 1`),
       q<{ value: string; count: number }>(sql`SELECT ha.category::text AS value, count(*)::int AS count FROM p ${HEADLINE} WHERE ha.category IS NOT NULL GROUP BY 1`),
@@ -276,7 +301,11 @@ export class PublishedSpeciesRepository {
     return {
       total: totals[0].total,
       threatened: totals[0].threatened,
-      groups: facet(s.displayGroup.enumValues, groups).map((g) => ({ ...g, example: example(g.value) })),
+      groups: facet(s.displayGroup.enumValues, groups).map((g) => ({
+        ...g,
+        threatened: groups.find((r) => r.value === g.value)?.threatened ?? 0,
+        example: example(g.value),
+      })),
       environments: facet(s.environment.enumValues, envs),
       categories: facet(s.iucnCategory.enumValues, cats),
       trends: facet(s.populationTrend.enumValues, trends),

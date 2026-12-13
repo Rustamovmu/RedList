@@ -1,5 +1,215 @@
 # Completed tasks
 
+## 2026-12-13: The home numbers become a red "threatened" band, after the owner's reference (owner request, no milestone; D-076)
+
+The owner sent a reference with world figures. This version follows its layout with this catalogue's own figures (PLAN §4).
+
+**Backend:**
+- `src/catalogue/published-species.repository.ts`: the group query also counts `threatened` (headline category CR, EN or VU).
+- `src/catalogue/dto.ts`: `GroupFacetDto.threatened`.
+- `test/integration/catalogue.spec.ts`: new test for per-group counts. A regional VU does not count, the draft does not count, and the groups add up to the total.
+- `openapi.json` re-exported.
+
+**Frontend:**
+- `src/components/home/ThreatenedBand.tsx` (new): the band. It has the statement, the share of the catalogue, one tile per group (share, silhouette, link to the group's threatened species, a note with the count on hover or focus), the "not totals for the world" note and "Take action" → `/support`.
+- `src/app/page.tsx`: the band replaces the four figures; the hero curve ends in the band's red.
+- `src/lib/silhouettes.ts` (new) and `public/silhouettes/*.svg` (11 files, 2–25 KB): PhyloPic silhouettes, CC0 or Public Domain Mark, recoloured.
+- `src/app/credits/page.tsx`: a "Silhouettes" section with taxon, artist, licence and source.
+- `src/app/globals.css`: `alarm` colour tokens, with their contrast.
+- Deleted: `src/components/home/StatIcons.tsx` (unused now).
+- `src/contracts/api.d.ts`: regenerated.
+- `e2e/pages.spec.ts`: new test for the band and the silhouette credits.
+
+**Docs:** DECISIONS D-076.
+
+**Commands run, with results** (backend tests through a scratch Jest config that points at `wild_test` on Postgres.app 5432, because Docker was not running; the repo's `.env.test` was not changed; e2e with `E2E_DATABASE_URL` → Postgres.app `wild_e2e`):
+| Command | Result |
+|---|---|
+| backend: new test before the change | failed as expected (no `threatened` per group) |
+| backend: `npm run typecheck`, `npm run lint`, `npm run build` | pass |
+| backend: all Jest suites | **19 suites, 305 tests passed** |
+| backend: `npm run openapi:export`; frontend: `npm run contracts:generate` | pass |
+| frontend: `npm run typecheck`, `npm run lint` | pass (lint: the 2 existing warnings in `scroll-cards.tsx`) |
+| frontend: `npx playwright test` (includes the production build) | **93 passed, 5 skipped**, 0 failed |
+| scratch Playwright screenshots of the band at 360, 820, 1512 and 1920 px on the dev server | no horizontal overflow. Real figures: 167 of 181 threatened (92%); mammals 92%, birds 91%, fish 95%, reptiles 89%, insects 67%, the other six groups 100% |
+
+**Known gaps:**
+- At seven tiles a row (1280 px and up) a tall silhouette can touch a "100%"; the text stays readable on top of it (white on `alarm-ink`, 15:1).
+- The local dev server kept the earlier `/filters` response until the `catalogue` tag was revalidated (POST `/api/revalidate`). A deploy does not need this: the band shows no tiles while a response has no per-group counts.
+
+## 2026-12-13: Review fixes, step 5: a shorter home page, the globe kept, the photo strip removed (owner request, no milestone; D-075)
+
+Step 5 of the five from the site review. The owner chose to keep the globe and drop the photo strip. Frontend only; no API change.
+
+**Frontend:**
+- `src/app/page.tsx`: new order (hero, numbers, threatened species, groups, where they live, globe, how we source facts, Compare, help). Strip and source-species picks removed; spacing fixed for the new neighbours.
+- `src/components/home/SourceCards.tsx`: the three rule cards only.
+- `src/components/home/SpeciesGlobe.tsx`: a globe outline holds the space until the globe is drawn.
+- Deleted (unused now): `src/components/home/SpeciesStrip.tsx`, `src/components/ui/filmstrip-scrub.tsx`, `src/components/ui/filmstrip-scrub-utils/motiq.ts`, `src/lib/utils.ts`.
+- `src/app/globals.css`: comment updated.
+- `e2e/pages.spec.ts`: new test for the order.
+
+**Docs:** DECISIONS D-075, ARCHITECTURE (home row), BACKLOG (fixture photos line).
+
+**Commands run, with results** (e2e with `E2E_DATABASE_URL` → Postgres.app `wild_e2e`):
+| Command | Result |
+|---|---|
+| Scratch Playwright on the dev server, scrolled to the end | 1440 × 900: **10,432 px** (was 14,292), 11.6 screens; 390 × 844: 12,795 px. No horizontal overflow, no console errors. Section tops at 1440: threatened 1,231, groups 2,006, places 3,762, globe 4,952, sources 5,778, Compare 8,649, help 9,257 |
+| frontend `npm run typecheck`, `npm run lint` | pass (lint: the 2 existing warnings in `scroll-cards.tsx`) |
+| frontend `npx playwright test` (includes the production build) | **91 passed, 5 skipped**, 0 failed |
+
+**Known gaps:**
+- "How we source facts" is still about three screens tall (three pinned cards, as D-068 made them).
+- The globe is still not drawn in e2e (one fixture photo; BACKLOG).
+
+## 2026-12-13: Review fixes, step 4: search ranks, forgives plurals and typos, and suggests while typing (owner request, no milestone; D-074)
+
+Step 4 of the five from the site review.
+
+**Backend:**
+- `src/catalogue/catalogue-sql.ts`:
+  - common names also match by English stem;
+  - `relevanceRank()` for the new sort;
+  - `selectSuggestions()`: strict trigram word similarity, published names only.
+- `src/catalogue/published-species.repository.ts`: `sort=relevance`, and `suggestions` when a search matches nothing because of its spelling.
+- `src/catalogue/dto.ts` (`SuggestionDto`, `SpeciesListDto.suggestions`), `list-query.dto.ts` (`relevance`).
+- `drizzle/0009_search.sql` (made with `drizzle-kit generate --custom`): English-stem GIN index and `pg_trgm`.
+- `test/integration/catalogue.spec.ts`: 3 new tests (plural, relevance, suggestions including draft names and filtered searches).
+- `openapi.json` re-exported.
+
+**Frontend:**
+- New `src/components/search/SpeciesCombobox.tsx` (the combobox with live suggestions) and `HeaderSearch.tsx` (the header button and its search panel).
+- `src/components/shell/NavLinks.tsx`: Search before Explore, from md up.
+- `CompareCounter.tsx`: "Comparing" visible from xl in the md+ row.
+- `src/app/species/page.tsx`:
+  - the combobox, keyed by the search;
+  - "Best match" sort as the default;
+  - "Did you mean" in the empty state.
+- `src/lib/explore-params.ts`: `relevance` as the default sort.
+- `src/components/PageHeader.tsx`: clips only its decoration layer, sits at z-10.
+- `src/contracts/api.d.ts` regenerated.
+- New `e2e/search.spec.ts`.
+
+**Docs:** DECISIONS D-074, ARCHITECTURE, DATABASE (migration 0009), TESTING.
+
+**Commands run, with results** (backend tests through the scratch Jest config on Postgres.app `wild_test`; e2e with `E2E_DATABASE_URL` → Postgres.app `wild_e2e`):
+| Command | Result |
+|---|---|
+| `test/integration/catalogue.spec.ts` with the 3 new tests, before the change | **3 failed**, 17 passed, as expected (the failing tests PLAN asks for before adding `pg_trgm`) |
+| the same after the change | first 19/20. The typo "regionlis" was matched by the English stemmer ("region"), so the test now uses "rgionalis", which no stem or prefix matches. Then **20/20** |
+| `psql` on `wild_test` and the dev catalogue: `word_similarity` vs `strict_word_similarity` for 11 typical misspellings | strict word similarity ranks "pnda" → Giant panda, Red panda (plain had Sunda pangolin first); threshold 0.3 |
+| `npm run db:migrate` (dev database), `npm run openapi:export`, frontend `npm run contracts:generate` | applied, written, generated |
+| curl on the dev API | "elephants" → the 3 elephants; "elefant" → suggestions African bush, African forest and Asian elephant; "pnda" → Giant panda, Red panda; "snwo leopard" → Snow leopard first |
+| backend `npm run typecheck`, `npm run lint` | pass |
+| backend tests | **304/304 pass**, 19 suites |
+| frontend `npm run typecheck`, `npm run lint` | pass (lint: the 2 existing warnings) |
+| Scratch Playwright on the dev server | header panel at 1440: a choice opens its profile; Escape closes it and returns focus; "/" opens it once the page has loaded. Explore suggestions at 1440 and 390 px. Header rows at 320 to 1440 px with the compare counter: no overflow, heights unchanged (89 px from md, 109 and 127 px on phones) |
+| the same, first look | found and fixed: (1) a search field took the first Escape to clear its text, so the panel now closes on Escape itself; (2) the header button and the forms' submit buttons were all named "Search", so the button is now "Search species"; (3) `PageHeader`'s `overflow-hidden` cut the Explore suggestions off; (4) the combobox's `role="status"` would have made Explore's result count ambiguous, so it is now a plain `aria-live` region |
+| `npx playwright test e2e/search.spec.ts` | 8/8 pass |
+| frontend `npx playwright test` | **89 passed, 5 skipped**, 0 failed |
+
+**Known gaps:**
+- No header search on phones (no room at 360 px); phone visitors search on Explore.
+- The home page's search box does not suggest while typing; it submits to Explore.
+- Plurals use the English stemmer, so irregular ones ("geese", "wolves") are not matched.
+
+## 2026-12-13: Review fixes, step 3: compact picture headers on Explore, Map and Compare (owner request, no milestone; D-073)
+
+Step 3 of the five from the site review. The owner chose to keep the three pictures and only make the headers shorter. Frontend only; no API change.
+
+**Frontend:**
+- `src/components/PageHeader.tsx`: new `compact` option. It keeps the picture, its crop and the gradients; the band is sized to its text, with regular title and lead sizes.
+- `src/app/species/page.tsx`, `src/app/map/page.tsx`, `src/app/compare/page.tsx`: use `compact`. About keeps the tall header.
+- `e2e/pages.spec.ts`: new test that each tool starts in the first screen.
+
+**Docs:** DECISIONS D-073.
+
+**Commands run, with results** (e2e with `E2E_DATABASE_URL` → Postgres.app `wild_e2e`):
+| Command | Result |
+|---|---|
+| Scratch Playwright on the owner's dev server at 1440 × 900, 1280 × 720, 390 × 844 and 360 × 740 | each tool starts in the first screen, with no horizontal overflow. At 1440 × 900 the headers are 467/412/396 px (were 720) |
+| frontend `npm run typecheck`, `npm run lint` | pass (lint: the 2 existing warnings) |
+| frontend `npx playwright test` (before the new test) | **79 passed, 5 skipped** |
+| new test with `compact` taken off Explore (temporarily) | fails on desktop as intended: results at 697 px, limit 560. Restored |
+| `npx playwright test e2e/pages.spec.ts` with the new test | 16/16 pass |
+
+**Known gaps:** text over pictures is still outside what axe can measure; it was checked by eye in the screenshots.
+
+## 2026-12-13: Review fixes, step 2: environments, names, the status sheet and support candidates (owner request, no milestone; D-072)
+
+Step 2 of the five from the site review: the content gaps. Data and docs only; no application code changed.
+
+**What changed:**
+- `catalogue/batch-1.json`:
+  - "terrestrial" for 17 species whose cited habitats are clearly on land, with a note on the habitat citation saying the environment comes from them;
+  - six preferred names in sentence case (Red panda, Philippine eagle, Emperor penguin, Snowy owl, Atlantic puffin, Lemur leaf frog);
+  - *Huso huso*: "Great sturgeon" preferred, "Beluga" kept as an alternate name.
+- Dev database: the import made 22 **drafts**. Nothing was published; the public profiles are unchanged until the owner publishes.
+- `docs/launch/status-check.csv` and the table in `STATUS_CHECK.md`: rebuilt for all 181 published species (was 43). Nothing filled in.
+- New `docs/launch/SUPPORT_CANDIDATES.md`: 14 candidate organizations with their websites and one automated check each, for the owner to review. OWNER_REVIEW question 5 points to it.
+- Docs: DECISIONS D-072.
+
+**Commands run, with results:**
+| Command | Result |
+|---|---|
+| `npm run import -- catalogue/batch-1.json --dry-run` | 41 changes, 22 drafts (17 environments, 6 names, *Huso huso*), nothing skipped |
+| `--apply`, then `--apply` again | 41 changes, then **0 changes** |
+| `npm run status:sheet` | 181 rows, 0 filled in |
+| `npm run validate:catalogue` | **PASS**: 181 published species, zero drafts reachable publicly |
+| GBIF API, `species/2402105/vernacularNames` | English names: Beluga, Great sturgeon, Giant sturgeon, European sturgeon, Russian sturgeon; no "Beluga sturgeon" |
+| `curl` to 15 candidate websites | 12 answered 200; redpandanetwork.org 500, gorillafund.org 403 and 4vultures.org 403 (listed with "open in a browser"); The Peregrine Fund answered 200 but is not listed, because its home page names no species of this catalogue |
+
+**Owner actions:**
+- Publish the 21 drafts (the stick insect's draft stays unpublished; it was archived in D-046). Run this in the backend folder; it asks for the admin password at the terminal:
+  `node scripts/publish-drafts.mjs --only=ailuropoda-melanoleuca,panthera-tigris,loxodonta-africana,gorilla-beringei,pongo-pygmaeus,ailurus-fulgens,acinonyx-jubatus,diceros-bicornis,phascolarctos-cinereus,gymnogyps-californianus,pithecophaga-jefferyi,aptenodytes-forsteri,bubo-scandiacus,fratercula-arctica,varanus-komodoensis,sphenodon-punctatus,phyllobates-terribilis,agalychnis-lemur,huso-huso,bombus-affinis,strigops-habroptila`
+  Add `--dry-run` first to see the list.
+- Fill in `docs/launch/status-check.csv` by hand (STATUS_CHECK.md): this is what gives statuses their assessment year.
+- Review the support candidates and add the ones you approve in `/admin/support`.
+
+**Known gaps:**
+- The snow leopard still has no environment, because its profile cites no habitat.
+- Alternate names keep their sources' Title Case ("Also called" line).
+- `npm test` was not run: no TypeScript changed.
+
+## 2026-12-13: Review fixes, step 1: stale pages, "other unit" and the Compare place row (owner request, no milestone; D-071)
+
+Step 1 of the five from the site review.
+
+**Backend:**
+- `src/editorial/revalidation.service.ts`: a revalidation call that may pass later (network error, timeout, 429, 5xx) is retried in the background after 5 s, 30 s and 2 min. The publish still waits only for the first call. 400, 401 and 404 are not retried.
+- `src/fixtures/dev-fixtures.ts`: the synthetic `fictus-generalis` beetle gets an "at least 120" estimate in an `other` unit, in place of its explicit "Unknown", so e2e covers the wording.
+- New `test/unit/revalidation.spec.ts` (9 tests).
+
+**Frontend:**
+- `src/lib/api.ts`: cached API reads expire after an hour unless revalidated sooner (backstop).
+- `src/lib/labels.ts`: `unitOf()` names what an estimate counts. For basis `other` it shows "counted as: " and the method, or else the uncertainty note.
+- `src/app/species/[slug]/page.tsx`:
+  - the population list uses it and does not repeat that text as a chip or as "Uncertainty:";
+  - the key fact puts a described unit on its own smaller line.
+- `src/app/compare/page.tsx`: the population cells use `unitOf()`. "Where it lives" has two labelled lines ("Environment: …", "Places: …").
+- `e2e/content.spec.ts`: new test for the unit wording, the key fact and the Compare place row.
+
+**Docs:** DECISIONS D-071, ARCHITECTURE (caching), ADMIN_GUIDE (describe an `other` unit in the method).
+
+**Commands run, with results** (backend tests through a scratch Jest config that points `.env.test` at `wild_test` on Postgres.app 5432, because Docker was not running; the repo's `.env.test` was not changed; e2e with `E2E_DATABASE_URL` → Postgres.app `wild_e2e`):
+| Command | Result |
+|---|---|
+| backend tests before the change | **292/292 pass**, 18 suites |
+| new `revalidation.spec.ts` before the change | fails to compile (`retryDelays` missing), as expected |
+| the same after the change | 9/9 pass |
+| backend `npm run typecheck`, `npm run lint` | pass |
+| backend tests after the change | **301/301 pass**, 19 suites |
+| frontend `npm run typecheck`, `npm run lint` | pass (lint: the 2 existing warnings in `scroll-cards.tsx`) |
+| frontend `npx playwright test`, first run | 77 passed, **2 failed**, 5 skipped. Both failures were the new test (desktop and 360 px): its plain "other unit" check also matched "an**other unit**" in the API's comparability message. The check now matches the whole words only |
+| `npx playwright test e2e/content.spec.ts` | 10/10 pass |
+| frontend `npx playwright test`, full re-run | **79 passed, 5 skipped**, 0 failed |
+| `POST /api/revalidate` with tag `catalogue` on the owner's dev server | Explore went from "81 species … match" to 181, and Indonesia from 4 species to 27: the mechanism works; the earlier calls had failed |
+| Scratch Playwright on the dev server, 1440 and 390 px: giant panda, hawksbill sea turtle, Compare | "counted as: …" shown, nothing repeated, no horizontal overflow |
+
+**Known gaps:**
+- The "1 Issue" Next.js dev badge seen in the review's screenshots did not appear in a clean browser. It was most likely caused by the screenshot tool's injected script under the CSP, not by the app; not investigated further.
+- A page can still be up to an hour stale if every revalidation call for a change fails.
+
 ## 2026-11-26: New logo, a leaf-sprig mark and a serif wordmark (owner request, no milestone; D-070)
 
 The owner sent a logo image and asked to "change the logo to this". Frontend only; no API change.

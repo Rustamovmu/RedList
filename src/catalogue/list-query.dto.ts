@@ -3,7 +3,7 @@ import { Transform, Type } from 'class-transformer';
 import { ArrayMaxSize, IsArray, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min } from 'class-validator';
 import * as s from '../db/schema';
 
-export const SORTS = ['name', 'status', 'reviewed'] as const;
+export const SORTS = ['name', 'status', 'reviewed', 'relevance'] as const;
 export const MAX_PAGE_SIZE = 48;
 
 /** Query params arrive as "a,b,c" (or repeated). Normalize to a trimmed, de-duplicated list. */
@@ -21,7 +21,7 @@ const list = (description: string) => ({ type: String, description: `${descripti
  * There is deliberately no population sort: population units are not comparable (PLAN §4).
  */
 export class ListSpeciesQuery {
-  @ApiPropertyOptional({ description: 'Search common names, scientific names and synonyms (prefix match per word)' })
+  @ApiPropertyOptional({ description: 'Search common names, scientific names and synonyms (prefix match per word; common names also by English stem, so plurals match)' })
   @IsOptional()
   @IsString()
   @MaxLength(100)
@@ -51,7 +51,12 @@ export class ListSpeciesQuery {
   @IsOptional() @Transform(csv) @IsArray() @ArrayMaxSize(4) @IsIn(s.populationTrend.enumValues, { each: true })
   trend?: string[];
 
-  @ApiPropertyOptional({ enum: SORTS, default: 'name', description: 'name, status (most threatened first; DD, NE and unassessed last), reviewed (newest first)' })
+  @ApiPropertyOptional({
+    enum: SORTS,
+    default: 'name',
+    description:
+      'name, status (most threatened first; DD, NE and unassessed last), reviewed (newest first), relevance (with q: exact names, then names starting with q, then the rest by name; without q: name)',
+  })
   @IsOptional()
   @IsIn(SORTS)
   sort?: (typeof SORTS)[number];
