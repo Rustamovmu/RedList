@@ -1144,3 +1144,21 @@ PLAN §3: "Add `pg_trgm` only when a failing test shows it is needed." Three new
 **Context:** the owner found the home page's red band (D-076) too tall. At 1512 px it was 968 px high, more than one screen, and 1573 px at 360 px.
 **Decision:** everything in the band gets smaller in the same proportion; the content and the layout stay. Headline at most 3.5rem (was 5rem). The line under it at most 1.5rem (was 2rem). Tiles 128 px high from `sm` (was 176) and 144 px on phones (was 160). Smaller gaps, section padding and "Take action" button. From `sm` the tile's name and share sit at the top of the tile instead of in the middle, so the hover/focus note at the bottom never covers the share in a shorter tile. Silhouettes sit beside the text, in the tile's upper part.
 **Consequences:** the band is 696 px high at 1512 px and wider (−28%), 864 px at 820 px and 1378 px at 360 px. Silhouettes are smaller.
+
+## D-078 The threatened band turns navy (2026-12-13, owner request)
+**Context:** the owner asked for the band (D-076, D-077) to use their navy, `#121e30`, instead of the red, with the other colours chosen to match. The site's palette (D-034) is already black, navy panels and one lime signal colour; `#121e30` is almost the same as `panel` (`#0e1e32`).
+**Decision:**
+- **Tokens:** the `alarm-*` tokens become `band-*`, since "alarm" no longer describes them: `band` `#121e30` (the owner's colour), `band-tile` `#1b2c45` and `band-tile-hover` `#233859` (tiles a step lighter than the band, as raised surfaces are on this dark site), `band-ink` `#38557f` (silhouettes, a step lighter again) and `band-note` `#0a111d` (the hover note). `alarm-cta` is removed.
+- **"Take action":** the site's `lime`, the one signal colour, like the header's Explore button. It was amber.
+- **Silhouettes:** the 11 files in `public/silhouettes/` are recoloured from `#4a140c` to `#38557f`; their provenance comments already say "Colour changed".
+- **Hero curve:** it still ends in the band's colour, now navy.
+- **Contrast:** white text 16.7:1 on the band, 14.1:1 on a tile, 11.8:1 on a hovered tile, 7.6:1 over a silhouette, 18.9:1 on the note; black on lime 18.5:1, lime against the band 14.8:1. Silhouette against its tile 1.86:1 (it is decorative; the red version was 2.03:1).
+**Consequences:** the band no longer signals alarm through colour; the words and figures carry it. The band sits between the hero photo and the black "Threatened species" section, so it stays a distinct band.
+
+## D-079 The band's tiles keep text and silhouette apart (2026-12-13, owner request)
+**Context:** the owner saw names and shares written over the silhouettes, for example "Amphibians 100%" over the frog. Each silhouette was positioned on top of its tile as a fixed share of the tile's width, whatever the text needed. At seven tiles a row a tile is at most about 189 px wide, which left the frog under the text.
+**Decision:**
+- **Tile layout:** the text and the silhouette are separate parts of the tile. The text keeps the width it needs; the silhouette fills the rest, to the right of the text from `sm` and above it on phones. They cannot overlap at any width. The name's column is never narrower than its longest word ("invertebrates").
+- **Six tiles a row from `xl`, not seven:** a tile is about 221 px wide at full width, enough for the text and a silhouette at least 48 px wide. With 11 groups that is still two rows (6 + 5), so the band keeps its height.
+- **Shares:** 2rem below `lg` (was 2.25rem from `sm`), so the narrowest 3-a-row tiles leave the silhouette some room.
+**Consequences:** between 640 and about 700 px wide a few silhouettes are small (about 30 px). Below and above that range they are at least 26 × 48 px on phones and 48 × 88 px from 700 px. The band's height did not change: 696 px at 1512 px.

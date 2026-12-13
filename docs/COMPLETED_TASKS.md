@@ -1,5 +1,39 @@
 # Completed tasks
 
+## 2026-12-13: The band's tiles keep text and silhouette apart (owner request, no milestone; D-079)
+
+**Frontend:** `src/components/home/ThreatenedBand.tsx`: the silhouette is no longer laid over the tile but takes the room the text leaves (to the right from `sm`, above on phones), so the two never overlap; six tiles a row from `xl` instead of seven; shares 2rem below `lg`.
+
+**Docs:** DECISIONS D-079.
+
+**Commands run, with results** (e2e with `E2E_DATABASE_URL` → Postgres.app `wild_e2e`):
+| Command | Result |
+|---|---|
+| frontend: `npm run typecheck`, `npm run lint` | pass (lint: the 2 existing warnings in `scroll-cards.tsx`) |
+| frontend: `npx playwright test e2e/pages.spec.ts e2e/release.spec.ts e2e/a11y-extra.spec.ts` | **29 passed, 3 skipped**, 0 failed |
+| scratch Playwright check at 320, 360, 640, 700, 820, 1024, 1280, 1512 and 1920 px: label overflow, silhouette size, band height | no label overflows its column; smallest silhouette 26×48 (phones), 30×40 (640 px), 48×88 (700 px and up); band 696 px high at 1512 px, as before |
+
+**Known gaps:** the full e2e suite was not run. Between 640 and about 700 px a few silhouettes are small.
+
+## 2026-12-13: The threatened band turns navy (owner request, no milestone; D-078)
+
+**Frontend:**
+- `src/app/globals.css`: the `alarm-*` tokens become `band`, `band-tile`, `band-tile-hover`, `band-ink`, `band-note` (navy, from the owner's `#121e30`), with their contrast; `alarm-cta` removed.
+- `src/components/home/ThreatenedBand.tsx`: uses the new tokens; "Take action" is lime; the hover note uses `band-note` instead of a literal colour.
+- `src/app/page.tsx`: the hero curve ends in `--color-band`.
+- `public/silhouettes/*.svg` (11 files): fill `#4a140c` → `#38557f`.
+
+**Docs:** DECISIONS D-078.
+
+**Commands run, with results** (e2e with `E2E_DATABASE_URL` → Postgres.app `wild_e2e`):
+| Command | Result |
+|---|---|
+| frontend: `npm run typecheck`, `npm run lint` | pass (lint: the 2 existing warnings in `scroll-cards.tsx`) |
+| frontend: `npx playwright test e2e/pages.spec.ts e2e/release.spec.ts e2e/a11y-extra.spec.ts` (home, axe, CSP, reflow, keyboard) | **29 passed, 3 skipped**, 0 failed |
+| scratch Playwright screenshots of the band at 360 and 1512 px, hover state and the hero curve | navy band, no horizontal overflow, the note does not cover the share |
+
+**Known gaps:** the full e2e suite was not run.
+
 ## 2026-12-13: A shorter threatened band on the home page (owner request, no milestone; D-077)
 
 **Frontend:** `src/components/home/ThreatenedBand.tsx`: smaller headline, line under it, gaps, padding, button and tiles (128 px from `sm`, 144 px on phones). From `sm` the tile text sits at the top, so the hover note below it does not cover the share.
