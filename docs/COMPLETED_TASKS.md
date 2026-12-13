@@ -1,5 +1,32 @@
 # Completed tasks
 
+## 2026-12-13: The band's silhouettes become real animals on hover (owner request, no milestone; D-081)
+
+**Frontend:**
+- `public/band-animals/*.webp` (11, new): cut-out photographs from Wikimedia Commons (background removed with Apple Vision on this Mac, trimmed, at most 640 × 240 px, about 240 KB in all).
+- `src/lib/band-animals.ts` (new): species, author, licence and source of each; replaces `src/lib/silhouettes.ts` and `public/silhouettes/` (the PhyloPic files, removed).
+- `src/components/home/ThreatenedBand.tsx`: the silhouette is the cut-out's own outline (CSS mask); on hover or focus the photograph builds up inside it from the bottom, then the outline fades; the species is named in the corner; from `sm` the count note sits under the share ("71 of 77 threatened") instead of over the animal.
+- `src/app/credits/page.tsx`: "Animals on the home page" (author, licence, source, "Background removed, resized") replaces "Silhouettes".
+- `src/app/globals.css`: comment only.
+- `e2e/pages.spec.ts`: band test checks the mask, the shared box, the reveal on focus and the credits entry.
+
+**Docs:** DECISIONS D-081; DATA_SOURCES (band animals row); ARCHITECTURE (home row).
+
+**Earlier tries this session, both undone:** a catalogue photo faded in beside the silhouette (needed a new `species` filter on `GET /species`, which was removed again, so the backend has no code change), then the catalogue photo masked by the PhyloPic outline (it showed background where the photo did not line up).
+
+**Commands run, with results** (e2e with `E2E_DATABASE_URL` → Postgres.app `wild_e2e`):
+| Command | Result |
+|---|---|
+| frontend: `npm run typecheck`, `npm run lint`, `npm run build` | pass (lint: the 2 existing warnings in `scroll-cards.tsx`) |
+| frontend: `npx playwright test e2e/pages.spec.ts e2e/release.spec.ts e2e/a11y-extra.spec.ts` | **29 passed, 3 skipped**, 0 failed |
+| Commons API licence and embedded-metadata check of the 11 files | all allow-listed, no contradicting embedded fields; 3 candidates turned down (D-081) |
+| scratch Playwright screenshots on the dev catalogue at 1512 and 360 px (rest, mid-reveal, revealed) | every animal fills its outline; the note no longer covers it; no console errors, no horizontal overflow |
+
+**Known gaps:**
+- The full e2e suite was not run.
+- On phones the count note still covers the group's name while a tile has keyboard focus (as before).
+- The catalogue's own photo of *Achatinella mustelina* has an embedded copyright notice that contradicts its public-domain label (D-081); it needs an editorial decision.
+
 ## 2026-12-13: Bigger silhouettes in the threatened band (owner request, no milestone; D-080)
 
 **Frontend:** `src/components/home/ThreatenedBand.tsx`: four tiles a row from `lg` (no six-a-row step at `xl`); the silhouette runs to 8 px from the tile's top, right and bottom edges (6 px on phones); phone tiles 160 px high.
