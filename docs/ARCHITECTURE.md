@@ -26,7 +26,7 @@ flowchart LR
 
 | Route | Purpose (PLAN §4) | Status |
 |---|---|---|
-| `/` | Home: hero, search, browse by group and environment, threatened species, places, "in this catalogue" stats | **done** (M2, M4): the hero is the owner's collage (D-041), with no caption (D-055). Since D-075 the order is: hero and search, numbers, threatened species, animal groups, where they live, a globe with one pin per species on a place where it lives (`SpeciesGlobe`, D-064), "How we source facts" as three large pinned photo cards (`SourceCards`, D-068), Compare and help. The photo strip (D-067) and the source section's species cards were removed in D-075. Since D-076 the numbers are a red band (`ThreatenedBand`): threatened species in this catalogue, overall and per animal group, with a silhouette per group. Since D-081 each silhouette is the outline of a cut-out photograph (Wikimedia Commons, background removed, `public/band-animals/`), which builds up inside it on hover or focus; credited on /credits |
+| `/` | Home: hero, search, browse by group and environment, threatened species, places, "in this catalogue" stats | **done** (M2, M4): the hero is the owner's collage (D-041), with no caption (D-055). Since D-075 the order is: hero and search, numbers, threatened species, animal groups, where they live, a globe with one pin per species on a place where it lives (`SpeciesGlobe`, D-064), "How we source facts" as three large pinned photo cards (`SourceCards`, D-068), Compare and help. The photo strip (D-067) and the source section's species cards were removed in D-075. Since D-076 the numbers are a red band (`ThreatenedBand`): threatened species in this catalogue, overall and per animal group, with a silhouette per group. Since D-081 each silhouette is the outline of a cut-out photograph (Wikimedia Commons, background removed, `public/band-animals/`), which builds up inside it on hover or focus; credited on /credits. Since D-083 "Browse by animal group" shows the six largest groups as rounded photo cards (`GroupTile`) with the name only and a white arrow on hover or focus. Since D-086 the cards are 3:2 at every width and the photo fills them: the API prefers a photo shaped 11:8 to 13:8 for each group. Since D-085 Compare is one rounded card: the photo on the left (on top on phones) and the heading, text and "Start comparing" on a navy panel. Since D-087 every photo frame on the home page takes a photo shaped for it (`fillsFrame`, `photoPicker`) and fills it; elsewhere photos stay whole |
 | `/species` | Explore: search, filters, sort and page held in the URL; mobile filter drawer, chips, reset, empty and error states | **done** (M2) |
 | `/species/[slug]` | Profile: the eight questions, from "What is it?" to "How do we know?" | **done** (M1–M3): eight sections, Add to compare, related species, map with range list and region links, support links, photo (M4); its credit and licence are listed under Sources, not under the photo (D-055) |
 | `/compare?species=a,b,c` | Compare up to 3, with no scores and no mixed units; table on desktop, stacked on mobile | **done** (M2) |
@@ -40,7 +40,7 @@ flowchart LR
 | all pages | Accessibility (axe, keyboard), nonce CSP | **done** (M5): `e2e/release.spec.ts` |
 | not-found, error | Fallback pages | **done** |
 
-Navigation: Explore · Map · Compare · About, then Sign in (or who is signed in; D-066). From md up, a Search button before Explore opens a search panel that suggests species as you type (D-074); on phones the Explore search box does. The support directory is linked from the footer and from species context.
+Navigation: Explore · Map · Compare · About, then Sign in (or who is signed in; D-066). From md up, a Search button before Explore opens a search panel that suggests species as you type (D-074); on phones the Explore search box does. The support directory is linked from the footer and from species context. The footer (D-084) has three columns: the logo as a seal with the independence statement; large page links over "Our sources and methods" (Methodology, Sources, Photo credits); and a species search that opens Explore. Privacy and Terms are in its bottom row.
 
 ## Staff area (`/admin`, same Next.js app)
 
@@ -68,7 +68,7 @@ Navigation: Explore · Map · Compare · About, then Sign in (or who is signed i
 | `GET /health/live`, `GET /health/ready` | **done** |
 | `GET /species/:slug` | **done** (M1) |
 | `GET /species` (q, filters, sort, page, pageSize ≤ 48) | **done** (M2). Card images carry the original `width` and `height` (D-063). `sort=relevance`, plural matching and "did you mean" `suggestions` (D-074) |
-| `GET /filters` (each group carries an `example` photo for its home tile, D-037, and its `threatened` count, D-076) | **done** (M2; example 2026-11-22; threatened per group 2026-12-13) |
+| `GET /filters` (each group carries an `example` photo for its home tile, D-037, preferring a photo shaped for the 3:2 card, D-086, and its `threatened` count, D-076) | **done** (M2; example 2026-11-22; threatened per group 2026-12-13; card-shaped example 2026-12-13) |
 | `GET /compare?species=a,b,c` (max 3, 400 otherwise) | **done** (M2) |
 | `GET /regions/:slug` | **done** (M3) |
 | `GET /map?bbox&group&category&species` (antimeridian-aware, capped), `GET /map/basemap` | **done** (M3, D-016) |

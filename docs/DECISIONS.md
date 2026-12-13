@@ -1187,3 +1187,126 @@ PLAN §3: "Add `pg_trgm` only when a failing test shows it is needed." Three new
 - **Found on the way, not changed:** the catalogue's photo of *Achatinella mustelina* is the same file whose embedded copyright ("2007, Gregory A. Koob") contradicts its public-domain label on Commons. Under D-027 it should not have been used. It needs an editorial decision: replace it or take it down.
 - Tests: the home e2e test checks, at desktop and 360 px, that the outline is the cut-out's mask, that photo and outline share one box with the file's shape, that focus reveals the photo, fades the outline and shows the name, and the credits entry.
 
+
+## D-082 A new mark: three hexagon tiles with a bird, a whale's tail and a bear's paw (2026-12-13, owner request)
+**Context:** the owner sent the Animal Welfare Institute's logo (three white hexagons in a triangle, a perched bird, a whale's tail and a paw cut out of them, beside a serif name) and asked that Wildward's logo "look like this". That mark belongs to another organization in the same field, so a close copy could pass Wildward off as theirs. The owner agreed to keep the idea (animals in hexagon tiles: air, sea and land) and draw Wildward's own version. The ring and sprig of D-070 suggest plants only.
+**Decision:**
+- **Mark:** three flat-topped hexagons in lime, in a staggered row (high, low, high), with an even gap; not the reference's triangle. (The first proposal to the owner, bird on top with the other two below, was the reference's own layout; it was changed before building.) Each tile has an animal cut out of it, so the background shows through: a bird in flight (left), a whale's tail rising from the water with two drops falling off the right fluke (middle), a bear's front paw with a wide pad, five toes and five claws (right). Drawn by hand as SVG in `components/shell/Mark.tsx` (viewBox 52.77 × 26.78, about 2 : 1); each tile is one even-odd path, so the animals are holes, the mark keeps `currentColor` and needs no mask ids. An earlier whale tile with round drops on both sides and two wave crests read as a face and was redrawn.
+- **Sizes:** `Mark` is sized by height (`w-auto`). Header: 40 px (79 px wide). Below 390 px the logo steps down (mark 34 px, wordmark 1.5 rem, gap 8 px), and below 360 px the header shows the wordmark alone, because the logo row must also hold the compare counter and the account link (D-059, D-066) and no smaller mark still shows its animals. The compare counter's full label ("Comparing 2 of 3") now waits for 490 px (was 440): beside the full-size logo and the account link it needs about 481 px. The footer's size is set by D-084.
+- **Wordmark:** unchanged (D-070).
+- **Tab and touch icons:** the paw tile alone, lime on the black rounded tile (the three tiles are unreadable at 16 px). `icon.svg` is the vector paw tile. `apple-icon.png` (180, full-bleed black) is rendered from it in headless Chrome. `favicon.ico` holds 32 and 48 px renders of it, and a 16 px version drawn on the pixel grid (five one- or two-pixel toes and a pad, no claws), because the vector toes blur into one smudge at 16 px.
+**Consequences:**
+- Phones of 360–389 px (iPhone SE and mini, many Androids) show the smaller logo; under 360 px the mark is not in the header, but the name, the footer and the tab icon still carry the brand.
+- The tab icon changes from the sprig to a paw. Browsers that read `icon.svg` (Chrome, Firefox, Edge) get the vector paw; the pixel-grid paw appears only where the 16 px ICO image is used.
+- e2e: the D-059 test (compare counter clear of the logo, no horizontal overflow) also runs at 320 px.
+
+## D-083 Animal groups on the home page: six rounded photo cards, name only, arrow on hover (2026-12-13, owner request)
+**Context:** the owner found "Browse by animal group" too long: 11 groups made four rows of tiles, each with a count, "See species" and a caption naming the pictured species, under a line of explanation. They sent the Animal Welfare Institute's programme cards as the look to follow: rounded photo cards with only a title in the lower left, and on hover a darker scrim with a white round arrow under the title. They said "we don't need all of the animals".
+**Decision:**
+- **Six cards:** the six groups with the most species in this catalogue, shown in the API's order (`GROUP_CARDS` in `app/page.tsx`). Today: mammals, birds, reptiles, amphibians, fish, insects; molluscs, also with 3 species, lose the tie to insects on API order. The other groups stay one click away: the threatened band above has all 11, and "All species" opens the full filters.
+- **Card:** the whole card is one link with the group's plural name as its only text. Rounded corners (1rem, 1.25rem from `lg`; the rest of the site stays square). 3:2 from `sm` (most catalogue photos are about 3:2, so they fill the card), square on phones (two a row). Photos stay whole (D-039): portrait photos keep their blurred sides.
+- **Hover or keyboard focus:** the photo zooms slightly, a deeper scrim fades in, and the name rises to make room for a white circle with a black arrow (`ArrowIcon`). Touch screens show the name alone; the card is tapped as a whole.
+- **Removed:** the species count, "See species", the caption under each tile and the explanatory line ("Counts are species in this catalogue…"). Without the caption the pictured species is not named on the page; the photo is decorative (empty alt) and credited on /credits (D-055).
+**Consequences:** the section is 941 px high at 1512 px wide and 843 px at 360 px, with two rows of cards instead of four. Per-group counts are still on the home page, in the threatened band. Fewer group photos are reserved, so the photo picks of later home sections can change. Test: `e2e/pages.spec.ts` checks at most six cards, the name-only links, no counts or captions, the rounded corners and the arrow on focus, at desktop and 360 px.
+
+## D-084 The footer: a navy band in three columns after the owner's reference (2026-12-13, owner request)
+**Context:** the owner sent a screenshot of the Animal Welfare Institute's footer and asked for it, adapted to Wildward. It is an olive band in three centred columns divided by hairlines: the logo with "Celebrating 75 Years" on an arc, the mission and the address; six large page links over three charity-rating badges; an email sign-up for action alerts; then a bottom row of social icons, copyright and legal links. Several parts would be invented here. Wildward has no address or phone number, no ratings or accreditations (PLAN §4: no invented affiliations or certifications) and no social accounts, and R1 sends no email (D-066).
+**Decision:**
+- **Ground:** the navy panel colour (`bg-panel`), not black, so the footer closes the page as a band, like the reference's olive. The columns are centred and divided by white hairlines at 15% opacity. Below `lg` they stack, divided by horizontal hairlines.
+- **Left, the logo as a seal:** "Understand · locate · help" in the wordmark's serif on a 220° arc over the mark, then the wordmark. The seal is `aria-hidden`, so the link's name stays "Wildward" (D-056); on hover the words turn lime. The mark is given a box, not a size (half the seal's width and 58.5% of its height, centred 73% of the way down), so it fits whatever its proportions. The hexagon mark of D-082 (about 2 : 1) arrived while this was built. In the 14.5 rem (232 px) seal it renders at about 116 × 59 px and rests in the arc's opening, clear of the words. Under the logo comes the independence statement. The "catalogue figures" line sits at the column's foot, where the reference has its address.
+- **Middle:** five large links (Explore species, Map, Compare, Support directory, About). In place of the rating badges comes "Our sources and methods" with Methodology, Sources and Photo credits as outlined pills: our own pages that show how the site knows what it says, which is the job the badges do on the reference. The heading is not "How do we know?", because every profile already has a section by that name. A container query (22.5rem) keeps the three pills on one row where they fit and stacks them otherwise, so a lone pill never wraps onto a second row.
+- **Right, in place of the email sign-up:** "Find an animal to help", one sentence on the reviewed support links, and a species search: a white pill field and a lime pill button, "Find species". It opens Explore with `?q=`. It is a `next/form` GET form, so it works without JavaScript and navigates client-side with it. It also gives phones a search outside Explore, since the header has none there (D-074).
+- **Bottom row:** the rising lines (D-036) stay, shorter, and their horizon is the hairline above the bottom row. The row holds "Built as an independent portfolio project. Boundaries: Natural Earth." and links to Privacy and Terms. There is no copyright line, since the photos and facts carry their own licences.
+- **Rounded shapes:** the pills, the field and the button are rounded, following the reference. The rest of the site keeps square buttons (D-038); this exception covers the footer only.
+**Consequences:**
+- The footer has the same links as before, plus the search. It makes no API call and adds no dependency.
+- Landmarks: the large links are a navigation named "Footer" ("Pages" belongs to pagination), the pills a navigation named "Our sources and methods", and the form a search landmark named by its heading. Names were chosen so that existing test locators ("Search species", "Search species by name", "Search names") match nothing in the footer.
+- New test: `e2e/footer.spec.ts`.
+- **Smaller (same day, owner: "too big vertically"):** 737 → 521 px tall at 1440 px, 841 → 621 px at 1100 px, 1810 → 1305 px at 360 px. Every part is kept but tighter: the seal is 12.5 rem wide (was 16.5), the wordmark up to 2.625 rem (was 3.5), the page links up to 1.625 rem in 44 px rows (were 2 rem in 56 px rows), the heading up to 2.125 rem, the field and button 48 px high (were 56), the rising lines 40–56 px (were 64–96), less padding throughout. The pills are smaller (13 px text), so they share one row on a 360 px phone too.
+- **Then a step back up (same day, owner: "now it is too small"):** about halfway between the two, 617 px tall at 1440 px, 717 px at 1100 px, 1477 px at 360 px. The seal is 14.5 rem wide, the wordmark up to 3 rem, the page links up to 1.8125 rem in 48 px rows, the heading up to 2.375 rem, the field and button 52 px high, the rising lines 48–80 px. The pills keep their 13 px text, so they still share one row on a 360 px phone.
+
+## D-085 Compare on the home page: a rounded card, the photo beside a navy panel (2026-12-13, owner request)
+**Context:** the home page's Compare section was a full-bleed photo banner, with the text laid over a dark gradient on the photo's blurred fill. The owner sent a screenshot of a split card on the U.S. Fish and Wildlife Service's endangered-species page (a rounded card: a photo on the left, about 60%, and a light grey panel on the right with a heading, a paragraph and a dark olive button) and asked for the section to follow it, in Wildward's colours. The layout is a common pattern; nothing of the reference's own content, photo or branding is used.
+**Decision:**
+- **Card:** one rounded card inside the page width (1rem, 1.25rem from `lg`, like the animal-group cards of D-083), clipped so the photo follows the corners. From `lg` it is 40% of the viewport high (28–37.5rem) and splits 6 : 5, then 3 : 2 from `xl`, like the reference; below `lg` the photo sits on top at 3:2 and the text follows.
+- **Colours:** the reference's grey panel becomes the navy panel colour (`bg-panel`), the heading white, the paragraph fog (12.2:1 on navy; the heading 16.8:1; the lime button 14.8:1 against the panel). The olive button becomes the site's lime primary button, kept uppercase with its chevron.
+- **Button shape:** slightly rounded (`rounded-lg`), as in the reference, so it matches the card's corners. Buttons elsewhere stay square (D-038); like D-084, this exception covers this section only.
+- **Photo:** still the next free threatened-species photo (`comparePhoto`), shown whole with the blurred fill where its shape differs from the cell (D-039). The species stays named under the photo, now in its lower left corner, inside the card (D-055).
+- **Spacing:** the section has no padding of its own: the "How we source facts" section above and the help panel below already leave 6rem (8rem from `lg`).
+- **Text:** unchanged. The reference's paper texture on the panel is not copied.
+**Consequences:** the section is 600 px high at 1512 px wide (was 608) and 448 px at 1024; at 360 px the card is 600 px. The help panel right below stays square and lime, so the two cards differ in shape. New test in `e2e/pages.spec.ts`: rounded corners, the button's link, the caption, the photo beside the heading on a desktop and above it at 360 px, no overflow.
+
+## D-086 Animal-group cards: the photo fills the card, and the API picks a photo shaped for it (2026-12-13, owner request)
+**Context:** the owner sent a screenshot of "Browse by animal group" (D-083) and asked that, where a photo does not cover the whole card, the animal or the picture be changed to one that does. On four of the six 3:2 cards the photo did not reach the edges. The birds' (Eastern imperial eagle, 1280 × 1503) and insects' (Monarch butterfly specimens, 1280 × 1587) photos are portrait, so they had wide blurred sides. The fish's (Atlantic goliath grouper, 1.41 : 1) had thin side bars, and the amphibians' (Lemur leaf frog, 1.62 : 1) left a strip under it. The API chose each group's photo by sharpness and then by how widespread the species is, never by shape, and the card showed every photo whole on its blurred copy (D-039).
+**Decision:**
+- **The API prefers a photo shaped for the card.** `GET /filters` now ranks a group's photos in this order: shape between 11:8 and 13:8 (1.375 to 1.625 times as wide as tall); at least 800 px wide; the most widespread species; then by name (`GROUP_PHOTO_FITS` in `published-species.repository.ts`). Nothing is picked by hand, so a newly published species can still take a group's card.
+- **A photo that fits fills the card**, centred (`object-cover`). At most about 4% is trimmed at each edge. This is a narrow exception to D-039 (photos shown whole) for these cards only. The API returns a photo outside that range only when a group has no photo that fits, and such a photo is still shown whole on its blurred copy.
+- **Cards are 3:2 on phones too.** They were square below `sm` (D-083); now the same photo fills them there: 154 × 103 px at 360 px, two a row.
+- **Why 13:8 and not 8:5:** with 13:8 the rusty patched bumble bee (1.62 : 1) qualifies, so the insects get a live animal on black. Otherwise they would get the only other insect photo shaped for the card: a pinned museum specimen of Queen Alexandra's birdwing with its collection labels. The lemur leaf frog (1.62 : 1) also stays.
+- The bounds live in two places, kept in step: `GROUP_PHOTO_FITS` in the API and `fillsCard` in `GroupTile.tsx`.
+**Consequences:**
+- On the dev catalogue:
+  - Unchanged: mammals (chimpanzee) and reptiles (loggerhead sea turtle) already fitted.
+  - Same photo, now filling the card: fish (Atlantic goliath grouper) and amphibians (lemur leaf frog).
+  - New animal: birds become the great bustard (was the eastern imperial eagle) and insects the rusty patched bumble bee (was the monarch butterfly).
+  - All six are existing catalogue photos with their recorded licences, credited on /credits (D-055).
+- The section is still 941 px high at 1512 px. At 360 px it is 689 px (was 843), because phone cards are now 3:2.
+- Tests:
+  - `test/integration/group-photo.spec.ts` (its own file, because it publishes a second synthetic reptile): the more widespread species wins when both photos fit, and loses when its photo is square, 5:3 or about 1.30 : 1. A photo of exactly 13:8 still fits.
+  - `e2e/pages.spec.ts` checks, at desktop and 360 px, that every card is 3:2 and that a pictured card has a single image that covers it.
+
+## D-087 Every photo frame on the home page takes a photo shaped for it, and fills it (2026-12-13, owner request)
+**Context:** after D-086 the owner sent a screenshot of the threatened-species cards: the African penguin (1280 × 1753, portrait) sat in its 3:2 card with wide blurred sides. They asked why it was still there, since they had asked for every picture on the home page to cover its card. D-086 had fixed only the animal-group cards. The home page picks the photos of its other sections itself, from the 48 most threatened species, by status and never by shape, and the frames showed each photo whole (D-039). On the dev catalogue four frames were not covered:
+- the third threatened card (the penguin);
+- "Where they live" (a beluga sturgeon at 1.49 : 1 in a 4:3 frame);
+- the three "How we source facts" cards on phones (3:2 photos in cards taller than wide);
+- Compare on phones (an axolotl at 4:3 in a 3:2 frame).
+**Decision:**
+- **One rule for every frame:** `fillsFrame(photo, frame)` in `src/lib/media.ts`. A photo fits when its width-to-height ratio is within 1/12 of the frame's, so at most about 4% is trimmed at each edge. For 3:2 these are D-086's bounds (11:8 to 13:8); the group cards now use the same function.
+- **The home page's photo picker asks for the frame's shape first.** The threatened cards, the source cards and Compare ask for 3:2; "Where they live" asks for 4:3. Tiers, in order:
+  1. Photos that fit and are not on a group card.
+  2. Photos that fit.
+  3. The old order.
+  
+  Within a tier, a photo matching the section's wish (a marine species, a bird) still comes first. The help panel asks for no shape, because it crops its photo to an ellipse anyway.
+- **A photo that fits fills its frame:** `WholePhoto` has a `fill` option (one centred `object-cover` image, no blurred copy). A photo that does not fit is still shown whole (D-039). `SpeciesCard` fills only when its caller asks (`fill`). Only the home page asks, so Explore, regions, map and related species still show every photo whole.
+- **Frames whose shape changes with the screen:**
+  - The "How we source facts" cards are 3:2 from `md` but taller than wide on phones, so there the photo is trimmed at the sides (about 24% at each edge at 360 px). It is a dimmed background behind the rule's text.
+  - Compare's photo cell (D-085) is 3:2 below `lg`; beside the text its shape follows the window. At 1280–1920 px it trims 4–5% at each edge; between 1024 and 1279 px the cell is nearly square and trims up to about 13%.
+**Consequences:**
+- On the dev catalogue every photo frame on the home page is covered at 360, 768, 1024, 1280, 1512 and 1920 px (checked in a browser, with the trim measured):
+  - The threatened cards are the addax, the African forest elephant and the Bali myna (was the African penguin).
+  - "Where they live" shows the European sea sturgeon (was the beluga).
+  - Compare shows the beluga sturgeon (was the axolotl).
+  - The source cards show the California condor, the Chinese giant salamander and the Chinese pangolin.
+- Every photo is an existing catalogue photo, credited on /credits (D-055).
+- A new e2e test in `e2e/pages.spec.ts` checks that a pictured threatened card has a single image that covers its frame, at desktop and 360 px.
+
+## D-088 Less empty space between sections (2026-12-13, owner request)
+**Context:** the owner sent a screenshot of the bottom of the home page (the help panel, its caption, then the footer) and asked for the large empty spaces between sections and components to be made smaller. Each home section was padded 6rem above and below (8rem from `lg`), so two sections in a row were 12rem apart (16rem from `lg`). The other pages put their sections 5–8rem apart.
+**Decision:**
+- **One spacing class.** `.section-y` in `globals.css` sets the top and bottom padding of a full-width section: 3rem, and 4rem from `lg`. Two sections in a row are now 6rem apart (8rem from `lg`). Used by all the home sections after the threatened band ("How we source facts" and the globe included) and by the profile's related species. The globe keeps its full-screen height (D-064). Compare still has no padding of its own (D-085); the gap around it is now 4rem from `lg`.
+- **Smaller steps elsewhere:**
+  - Space before the footer on every page except home: 6rem → 4rem.
+  - Bottom padding of the tall page header: 3.5rem → 3rem, and 5rem → 4rem from `md`.
+  - Space between sections on the species profile: 6rem → 4rem. On the info pages: 5rem → 4rem.
+  - Related species on the profile: starts 7rem → 5rem below the last section.
+  - Support page sections: 4rem → 3rem and 6rem → 4rem from `lg`; 6rem → 4rem and 8rem → 5rem from `lg`.
+  - Credits page, second section: 5rem → 4rem (6rem → 4rem from `md`).
+  - Home page: species-card rows on phones 3.5rem → 2.5rem apart; the "Where they live" subheadings 3rem → 2.5rem.
+**Consequences:**
+- At 1512 px each home section's padding is 64 px (was 128 px; the globe's was 80 px). The help panel's caption is 64 px above the footer.
+- The space inside cards, panels, the hero, the threatened band and the footer is unchanged.
+- No test pinned the old spacing, so no test changed.
+
+## D-089 "Where they live" on the home page shows the oceanic whitetip (2026-12-13, owner request)
+**Context:** after D-087 the "Where they live" photo was the European sea sturgeon (`acipenser-sturio`): a fish seen from above through murky shallow water (Aah-Yeah, CC BY 2.0). It won because it is the first threatened marine species, in status order, whose photo fits the 4:3 frame. The owner sent a screenshot of it and asked for a beautiful photo instead. The species has no better photo we may use:
+- Wikimedia Commons ("Acipenser sturio" and "in zoos", read 2026-12-13): museum specimens, drawings, archive photos of dead fish, a monument, and two live-animal photos. One is a dark fish from above. The other, at Keikyu Aburatsubo Marine Park (楊修, CC BY-SA 3.0), is 960 × 640 and soft. Its species rests on the aquarium's label, which we cannot check.
+- iNaturalist: no observation with a CC0, CC BY or CC BY-SA photo.
+**Decision:**
+- **An owner-chosen photo for this section.** `PLACES_SPECIES` in `page.tsx` names the oceanic whitetip shark (`carcharhinus-longimanus`): a 4:3 catalogue photo of the shark in clear blue water with pilot fish (Alexander Vasenin, CC BY-SA 4.0, via Wikimedia Commons; credited on /credits, D-055). It is the photo the page shows; the hero is the only other hand-picked image (D-041).
+- **The automatic rule stays as the fallback.** The photo picker now takes its preferences in order (`...wants`). The section asks for the whitetip first, then any marine species. If the whitetip is unpublished, loses its photo, is already used or is on a group card, the D-087 rule applies as before. The other sections' picks did not change.
+- **The sturgeon's own photo is unchanged.** Its profile still uses it, because no better allowed photo was found (above). Replacing it with the aquarium photo is left to the owner.
+**Consequences:**
+- On the dev catalogue the home page no longer shows the sturgeon anywhere. Its photo did not move to another section: the threatened cards, source cards, Compare and help panel keep their species.
+- The e2e database has only synthetic species, so the fallback rule is what e2e exercises there.

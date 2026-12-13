@@ -16,6 +16,13 @@ import { MAX_PAGE_SIZE } from './list-query.dto';
 /** A group tile is about 450 CSS px wide on desktop, so a narrower photo would look soft there. */
 const GROUP_PHOTO_MIN_WIDTH = 800;
 
+/**
+ * The home page's group cards are 3:2 and filled edge to edge (D-086). A photo fits one when it is between 11:8 and 13:8
+ * (1.375 to 1.625 times as wide as tall): filling the card then trims at most about 4% at each edge. Kept in step with
+ * `fillsFrame` in the frontend (src/lib/media.ts), which the home page uses for every photo frame (D-087).
+ */
+const GROUP_PHOTO_FITS = sql`8 * img.width BETWEEN 11 * img.height AND 13 * img.height`;
+
 type GroupExampleRow = {
   value: string;
   slug: string;
@@ -273,14 +280,14 @@ export class PublishedSpeciesRepository {
         SELECT h.code, h.name, count(DISTINCT p.species_id)::int AS count
         FROM p JOIN species_habitats sh ON sh.revision_id = p.revision_id JOIN habitats h ON h.id = sh.habitat_id
         GROUP BY h.code, h.name ORDER BY h.code`),
-      // One photo per group: a sharp photo first, then the most widespread species. A withheld region list
-      // counts as none, so a location-sensitive species is never ranked by data it hides.
+      // One photo per group: a photo shaped for the card first (D-086), then a sharp one, then the most widespread
+      // species. A withheld region list counts as none, so a location-sensitive species is never ranked by data it hides.
       q<GroupExampleRow>(sql`
         SELECT DISTINCT ON (p.display_group) p.display_group::text AS value, p.slug, p.accepted_scientific_name, cn.name AS common_name,
                img.storage_key, img.alt_text, img.credit_snapshot, img.license_snapshot, img.width, img.height
         FROM p ${COMMON_NAME} ${CARD_IMAGE}
         WHERE img.storage_key IS NOT NULL
-        ORDER BY p.display_group, (img.width >= ${GROUP_PHOTO_MIN_WIDTH}) DESC,
+        ORDER BY p.display_group, (${GROUP_PHOTO_FITS}) DESC, (img.width >= ${GROUP_PHOTO_MIN_WIDTH}) DESC,
           CASE WHEN p.location_sensitivity = 'hide_regions' THEN 0
                ELSE (SELECT count(*) FROM species_regions sr WHERE sr.revision_id = p.revision_id) END DESC,
           ${DISPLAY_NAME}, p.slug`),

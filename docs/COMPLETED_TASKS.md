@@ -1,5 +1,217 @@
 # Completed tasks
 
+## 2026-12-13: "Where they live" shows the oceanic whitetip (owner request, no milestone; D-089)
+
+**Frontend:**
+- `src/app/page.tsx`: `PLACES_SPECIES` (the oceanic whitetip) is the "Where they live" photo when it is free. `photoPicker` takes its preferences in order (`...wants`), so the section falls back to any marine species (the D-087 rule).
+
+**Docs:** DECISIONS D-089.
+
+**Searched for a better European sea sturgeon photo, none found:**
+- Wikimedia Commons, categories "Acipenser sturio" and "Acipenser sturio in zoos", via the API, licences read there.
+- iNaturalist API: no CC0, CC BY or CC BY-SA photo.
+- D-089 lists what exists. Nothing was downloaded into `catalogue/media`, and the catalogue JSON and database are unchanged.
+
+**Commands run, with results:**
+| Command | Result |
+|---|---|
+| frontend: `npm run typecheck` | pass |
+| frontend: `npm run lint` | pass (the 2 existing warnings in `scroll-cards.tsx`) |
+| Dev site at 1512 × 860 (Playwright, installed Chrome) | "Where they live" shows the oceanic whitetip, filling its 4:3 frame; the sturgeon's photo and links appear nowhere on the home page; the other sections keep their species; no console errors |
+
+**Known gaps:**
+- The e2e suite was not run.
+- The sturgeon's profile still has the murky photo. The only other live-animal photo (the aquarium one in D-089) awaits the owner's decision.
+
+## 2026-12-13: Every photo on the home page fills its frame (owner request, no milestone; D-087)
+
+**Frontend:**
+- `src/lib/media.ts`: `fillsFrame(photo, frame)`, true when the photo's shape is within 1/12 of the frame's (about 4% trimmed at each edge).
+- `src/components/WholePhoto.tsx`: `fill` option (one centred cover image, no blurred copy).
+- `src/components/GroupTile.tsx`: uses both (behaviour unchanged from D-086).
+- `src/components/SpeciesCard.tsx`: `fill` prop, used only by the home page.
+- `src/app/page.tsx`:
+  - `photoPicker` takes each frame's shape and prefers photos that fit it: 3:2 for the threatened cards, the source cards and Compare; 4:3 for "Where they live"; any shape for the help panel.
+  - The threatened cards, "Where they live" and Compare fill their frames.
+- `src/components/home/SourceCards.tsx`: photos that fit fill the card.
+- `e2e/pages.spec.ts`: new test that a pictured threatened card has one image covering its frame.
+
+**Backend:** `src/catalogue/published-species.repository.ts`: comment only (points at `fillsFrame`).
+
+**Docs:** DECISIONS D-087; ARCHITECTURE (home row).
+
+**Result on the dev catalogue:**
+- The penguin's card is now the Bali myna.
+- "Where they live" shows the European sea sturgeon.
+- Compare shows the beluga sturgeon.
+- Every photo frame on the home page is covered at 360, 768, 1024, 1280, 1512 and 1920 px (measured in a browser).
+
+**Commands run, with results** (e2e with `E2E_DATABASE_URL` → Postgres.app `wild_e2e`):
+| Command | Result |
+|---|---|
+| frontend: `npm run typecheck`, `npm run lint` | pass (lint: the 2 existing warnings in `scroll-cards.tsx`) |
+| backend: `npm run lint` | pass |
+| frontend: `npx playwright test e2e/pages.spec.ts e2e/release.spec.ts e2e/a11y-extra.spec.ts` | **35 passed, 3 skipped** (by design on 360 px), 0 failed |
+| scratch Playwright audit of every home photo at six widths (frame shape, photo shape, fit, trim), plus screenshots | all covered; no console errors |
+
+**Known gaps:**
+- Compare's photo cell (D-085) changes shape with the window: between 1024 and 1279 px it trims up to about 13% at each edge.
+- On phones the "How we source facts" cards trim their dimmed background photo by about 24% at each edge.
+- Explore, region, map and related-species cards still show photos whole (D-039), by design.
+- The full e2e suite and the backend tests were not run again; the only backend change is a comment.
+- The other session's D-088 spacing changes are in the same files (`page.tsx`, `SourceCards.tsx`) and are not part of this entry.
+
+## 2026-12-13: Less empty space between sections (owner request, no milestone; D-088)
+
+**Frontend:**
+- `src/app/globals.css`: new `.section-y` (padding 3rem, 4rem from `lg`) for full-width sections.
+- `src/app/page.tsx`, `src/components/home/SourceCards.tsx`, `src/components/home/SpeciesGlobe.tsx`: the home sections use `.section-y` (were `py-24 lg:py-32`; the globe was `py-16 lg:py-20`). Tighter phone card rows and "Where they live" subheadings.
+- `src/app/layout.tsx` (space before the footer), `src/components/PageHeader.tsx` (tall header's bottom padding), `src/components/InfoPage.tsx`, `src/app/species/[slug]/page.tsx`, `src/app/support/page.tsx`, `src/app/credits/page.tsx`: smaller gaps between sections (sizes in D-088).
+
+**Docs:** DECISIONS D-088.
+
+**Commands run, with results:**
+| Command | Result |
+|---|---|
+| frontend: `npm run typecheck` | pass. A first run failed on `fillsFrame` in `page.tsx`, from another session's unfinished D-087 edit. That session added the import, and the next run passed. |
+| frontend: `npm run lint` | pass (the 2 existing warnings in `scroll-cards.tsx`) |
+| Dev site at 1512 × 860 (Playwright, installed Chrome): computed padding of each home section, plus screenshots | every section's padding is 64 px; Compare → help panel and help caption → footer are each 64 px apart |
+
+**Known gaps:**
+- The e2e suite was not run. Phones (360 px) and the other pages were not checked in a browser; those changes only make margins smaller.
+- Another session (D-087, photos shaped for their frames) was changing `page.tsx`, `SourceCards.tsx`, `SpeciesCard.tsx`, `WholePhoto.tsx` and `media.ts` at the same time. Its changes are not part of this entry.
+
+## 2026-12-13: Animal-group cards: the photo fills the card (owner request, no milestone; D-086)
+
+**Backend:**
+- `src/catalogue/published-species.repository.ts`: `GET /filters` ranks each group's `example` photo by shape first. Photos between 11:8 and 13:8 (`GROUP_PHOTO_FITS`) come first, then sharpness, how widespread the species is, and name as before.
+- `src/catalogue/dto.ts` + `openapi.json`: the `example` description says so.
+- `test/integration/group-photo.spec.ts` (new, own database): publishes a second synthetic reptile and checks the shape preference, including the 13:8 edge.
+
+**Frontend:**
+- `src/components/GroupTile.tsx`: a photo that fits (`fillsCard`, same bounds) fills the card with one `object-cover` image. Any other photo is still shown whole on its blurred copy (D-039). Cards are 3:2 at every width; they were square on phones.
+- `src/contracts/api.d.ts` regenerated (description only).
+- `e2e/pages.spec.ts`: the D-083 test also checks 3:2 cards and that a pictured card has one image that covers it.
+
+**Docs:** DECISIONS D-086; ARCHITECTURE (home and `GET /filters` rows).
+
+**Result on the dev catalogue:**
+- Birds: the great bustard (was the eastern imperial eagle, portrait).
+- Insects: the rusty patched bumble bee (was the monarch butterfly, portrait).
+- Fish and amphibians: same photos, now filling the card.
+- Mammals and reptiles: unchanged.
+
+**Commands run, with results** (backend tests through the scratch Jest config on Postgres.app `wild_test`, because `.env.test` points at Docker's 5433, which was not running; e2e with `E2E_DATABASE_URL` → Postgres.app `wild_e2e`):
+| Command | Result |
+|---|---|
+| backend: `npm run typecheck`, `npm run lint`, `npm run build` | pass |
+| backend: `jest` (all suites) | **20 suites, 307 tests pass** |
+| backend: `group-photo.spec.ts` with the shape rule taken out | fails as expected (1 of 2), then restored |
+| backend: `npm run openapi:export`; frontend: `npm run contracts:generate` | one description line changed in each |
+| frontend: `npm run typecheck`, `npm run lint` | pass (lint: the 2 existing warnings in `scroll-cards.tsx`) |
+| frontend: `npx playwright test e2e/pages.spec.ts e2e/release.spec.ts e2e/a11y-extra.spec.ts` | **33 passed, 3 skipped** (by design on 360 px), 0 failed |
+| `GET /filters` on the dev API, then screenshots of the dev site at 1512 and 360 px (rest and keyboard focus) | all six cards: one cover image filling the card, no blurred sides; no console errors, no horizontal overflow |
+
+**Known gaps:**
+- The full e2e suite was not run, only the three specs above.
+- `next build` was not run on its own, because the owner's dev server was using `.next`. The e2e run builds the site into `.next-e2e`, and that build passed.
+- The dev API was not running at the start; it was started on :4010 to check the change. The web's `catalogue` cache tag was revalidated so the home page shows the new photos.
+- A footer (D-084) and Compare card (D-085) change by another session was in the same working tree at the same time. Its files are not part of this entry.
+
+## 2026-12-13: Compare on the home page becomes a rounded split card (owner request, no milestone; D-085)
+
+The owner sent a split card from the U.S. Fish and Wildlife Service's endangered-species page as the model for the home page's Compare section, in Wildward's colours. Frontend only; no API change.
+
+**Frontend:**
+- `src/app/page.tsx`: the full-bleed photo banner is replaced by one rounded card inside the page width (1rem, 1.25rem from `lg`): the compare photo on the left (whole, blurred fill, D-039) with the species named in its lower left corner, and on a navy panel the heading, the paragraph (unchanged) and a lime "Start comparing" button with slightly rounded corners. Splits 6 : 5 from `lg` and 3 : 2 from `xl`, 28–37.5rem high; below `lg` the photo is on top at 3:2. Without a photo the panel spans the card. The section has no vertical padding of its own.
+- `e2e/pages.spec.ts`: new test (rounded corners, the button's link, the caption's link, photo beside the heading on desktop and above it at 360 px, no overflow).
+
+**Docs:** DECISIONS D-085; ARCHITECTURE (home row).
+
+**Commands run, with results** (e2e with `E2E_DATABASE_URL` → Postgres.app `wild_e2e`):
+| Command | Result |
+|---|---|
+| frontend: `npm run typecheck`, `npm run lint` | pass (lint: the 2 existing warnings in `scroll-cards.tsx`) |
+| frontend: `npx playwright test e2e/pages.spec.ts e2e/release.spec.ts -g "D-085\|D-075\|axe\|keyboard\|CSP"` | **10 passed** (desktop + 360 px), 0 failed |
+| scratch Playwright screenshots and checks of the dev site (:3000) at 1512, 1280, 1024 and 360 px | photo beside the text (on top at 360), corners 20 px / 16 px, caption link inside the photo, no horizontal overflow, no console errors |
+
+**Known gaps:**
+- The new e2e test checks the photo only when the catalogue has a spare one for the section; it was confirmed with the photo on the dev catalogue (scratch check above), not in the e2e run.
+- The help panel right below is still square; only Compare follows the reference's rounded corners.
+- The full e2e suite was not run. Another session changed the animal-group cards (D-086) in the same working tree at the same time; its files are not part of this entry.
+
+## 2026-12-13: The footer becomes a navy band in three columns after the owner's reference (owner request, no milestone; D-084)
+
+**Frontend:**
+- `src/components/SiteFooter.tsx`: rewritten. The ground is navy (`bg-panel`), with three centred columns divided by hairlines; they stack below `lg`. Left: the logo as a seal ("Understand · locate · help" on an arc over the mark, `aria-hidden`, so the link is still named "Wildward"), the independence statement, and the "catalogue figures" line. Middle: five large links (Explore species, Map, Compare, Support directory, About) over "Our sources and methods" (Methodology, Sources, Photo credits as pills, on one row or stacked via a container query). Right: "Find an animal to help" and a species search (`next/form` GET to `/species?q=`). Bottom: the rising lines (D-036), shorter, then the portfolio and Natural Earth line, Privacy and Terms.
+- Follow-up, same day (owner: "too big vertically"): every part tighter. Footer height 737 → 521 px at 1440 px, 841 → 621 px at 1100 px, 1810 → 1305 px at 360 px (D-084). Rerun: typecheck and lint pass; `npm run test:e2e` **101 passed, 0 failed, 5 skipped**; screenshots at 1440, 1100, 768 and 360 px show 0 px overflow, and the pills are never clipped (one row at 360 and 1440 px, stacked at 320 and 1100 px).
+- Second follow-up (owner: "now it is too small"): about halfway back. Footer height 617 px at 1440 px, 717 px at 1100 px, 1477 px at 360 px (D-084). Rerun: typecheck and lint pass; `npm run test:e2e` **103 passed, 0 failed, 5 skipped**; 0 px overflow at 1440, 1100, 768 and 360 px; pills never clipped.
+- `e2e/footer.spec.ts`: new. The footer search lands on Explore with the query. The three proof links sit on one row or one stack, and the footer logo is still named "Wildward".
+- Not invented: no address, phone, rating badges, social links or email sign-up, which the reference has and Wildward does not. Same links as before, plus the search.
+
+**Docs:** DECISIONS D-084; ARCHITECTURE (navigation line).
+
+**Commands run, with results:**
+| Command | Result |
+|---|---|
+| frontend `npm run typecheck` / `npm run lint` | pass / pass (2 warnings, both in `components/ui/scroll-cards.tsx`, from before this change) |
+| frontend `npm run test:e2e` (`E2E_DATABASE_URL` → Postgres.app `wild_e2e`), first run | **94 passed, 5 failed, 5 skipped.** Four failures were this change's: the footer's heading "How do we know?" duplicated the profile section of that name, so `content.spec` locators found two. Renamed to "Our sources and methods". The fifth (`accounts.spec.ts:114`, 18 px header overflow at 440 px) came from the parallel mark change (D-082) and was fixed there in `CompareCounter.tsx`. |
+| frontend `npm run test:e2e`, second run (current tree, with the parallel D-082 and D-083 changes) | **99 passed, 0 failed, 5 skipped** (the skips are by design: desktop-only tests on the 360 px project) |
+| Playwright screenshots of the dev site (`:3000`) at 1440, 1100, 768 and 360 px, and the seal at 2× | 0 px horizontal overflow at every width; nothing in the footer extends past the viewport from 320 to 1280 px; keyboard focus ring visible on the field, the button and the pills |
+
+**Known gaps:**
+- The seal's arc text is SVG `textPath`, measured in Chrome only (297 of the arc's 323 units). Safari and Firefox were not checked by eye.
+- VoiceOver was not run on the new footer (manual check list: `docs/launch/A11Y_MANUAL_CHECK.md`).
+
+## 2026-12-13: New mark: three hexagon tiles with a bird, a whale's tail and a bear's paw (owner request, no milestone; D-082)
+
+The owner sent the Animal Welfare Institute's logo and asked for one like it. Wildward's own version keeps the idea (animals cut out of hexagon tiles) with its own layout and drawings. Frontend only; no API change.
+
+**Frontend:**
+- `src/components/shell/Mark.tsx`: `Mark` is the new three-tile mark (hand-drawn SVG, even-odd holes, `currentColor`), sized by height; default `h-10 w-auto`. `Wordmark` unchanged.
+- `src/components/SiteHeader.tsx`: mark 40 px; below 390 px mark 34 px and wordmark 1.5 rem; below 360 px wordmark only (was: a size smaller below 340 px).
+- `src/components/shell/CompareCounter.tsx`: the full label "Comparing 2 of 3" shows from 490 px (was 440); beside the wider logo it overflowed the header by 18–21 px at 440 px (found by `accounts.spec.ts:114` in the footer task's run).
+- `src/app/icon.svg`, `src/app/favicon.ico` (16 pixel-grid, 32, 48), `src/app/apple-icon.png` (180): the paw tile on the black tile, rendered in headless Chrome.
+- `e2e/pages.spec.ts`: the D-059 test (compare counter clear of the logo, no horizontal overflow) also runs at 320 px.
+- The footer's use of the mark belongs to D-084 (another task, same day); `SiteFooter.tsx` was not changed here.
+
+**Docs:** DECISIONS D-082.
+
+**Commands run, with results** (e2e with `E2E_DATABASE_URL` → Postgres.app `wild_e2e`):
+| Command | Result |
+|---|---|
+| frontend: `npm run typecheck`, `npm run lint` | pass (lint: the 2 existing warnings in `scroll-cards.tsx`) |
+| frontend: `npx playwright test e2e/pages.spec.ts -g logo` (builds the app first) | **4 passed** (desktop and 360 px), 0 failed |
+| frontend: `npx playwright test e2e/accounts.spec.ts e2e/pages.spec.ts -g "header never overflows\|logo"`, after the counter fix | **5 passed, 1 skipped** (the accounts test runs on desktop only), 0 failed |
+| scratch Playwright sweep of the dev header at 320–1280 px (and 440–767 px after the counter fix), with and without compare picks | no horizontal overflow; logo-to-counter gap ≥ 12 px. Before the narrow-screen sizes, 360 px overflowed by 9 px and 320 px by 20 px with the counter showing |
+| scratch renders: the mark beside the reference, at 32–80 px on black and on white; icons at 16/32/48/180 on light and dark | every animal reads from 34 px up; the 16 px ICO paw drawn on the pixel grid reads as a paw |
+
+**Known gaps:**
+- The full e2e suite was run by the footer task (D-084) on the shared tree, with this change and the counter fix: 99 passed, 0 failed, 5 skipped, and on its latest footer 103 passed, 0 failed, 5 skipped (reported by that session, not rerun here).
+- Below 360 px the header shows no mark.
+- The mark has not been checked in forced-colours (Windows high contrast) mode; it uses `currentColor`, so it should follow the system text colour.
+
+## 2026-12-13: Animal groups on the home page as six rounded photo cards (owner request, no milestone; D-083)
+
+**Frontend:**
+- `src/components/GroupTile.tsx`: the whole card is one link with the group's name only; rounded corners, 3:2 from `sm`, square on phones; on hover or keyboard focus the scrim deepens and the name rises over a white round arrow. Count, "See species" and the species caption removed. Photos still whole (D-039).
+- `src/app/page.tsx`: only the six groups with the most species get a card (`GROUP_CARDS`), in the API's order; the explanatory line under the heading is removed; the photo picker reserves only those six photos.
+- `src/components/shell/Icons.tsx`: `ArrowIcon`.
+- `e2e/pages.spec.ts`: new test (at most six cards, name-only links to `/species?group=…`, no counts or captions, rounded corners, arrow on focus, no overflow).
+
+**Docs:** DECISIONS D-083; ARCHITECTURE (home row).
+
+**Commands run, with results** (e2e with `E2E_DATABASE_URL` → Postgres.app `wild_e2e`):
+| Command | Result |
+|---|---|
+| frontend: `npm run typecheck`, `npm run lint` | pass (lint: the 2 existing warnings in `scroll-cards.tsx`) |
+| frontend: `npx playwright test e2e/pages.spec.ts` | 22 passed (desktop + 360 px), including the new test |
+| frontend: `npx playwright test e2e/release.spec.ts` (axe, CSP, keyboard) | 6 passed |
+| frontend: `npx playwright test e2e/a11y-extra.spec.ts` | passed (3 skipped by design on 360 px) |
+| screenshots of the dev site at 1512 px (rest, hover, keyboard focus) and 360 px | checked by eye |
+
+**Known gaps:** the e2e catalogue has exactly six groups, so the test checks the cap, not which six are chosen. The full e2e suite was not run, only the three specs above. A logo change (D-082) was being made in the same working tree by another session at the same time; its files (`e2e/pages.spec.ts` compare-counter test, `Mark.tsx`, D-082) are not part of this entry.
+
 ## 2026-12-13: The band's silhouettes become real animals on hover (owner request, no milestone; D-081)
 
 **Frontend:**
