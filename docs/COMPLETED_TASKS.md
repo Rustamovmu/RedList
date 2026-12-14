@@ -1,5 +1,71 @@
 # Completed tasks
 
+## 2026-12-14: The owner's launch decisions: GitHub as operator, 14-day logs, plain HTTP on the owner's server by IP (owner request, no milestone; D-092)
+
+The owner answered OWNER_REVIEW: the site is their resume and portfolio project, nobody else uses it, and they want it deployed on their VPS with no domain. Decisions as recorded in D-092:
+- the eight pictures they supplied launch as they are;
+- privacy, terms and support criteria approved;
+- their GitHub profile as operator and contact;
+- logs kept 14 days;
+- no error or takedown process;
+- all content launches as it is.
+
+The previous task's changes (D-091) were committed and pushed by the owner (backend 87c5ae3, frontend 8d4bf58), and CI passed on `develop` and `main` in both repos (checked through the GitHub API). **Not deployed yet:** that needs access to the server (below).
+
+**Frontend:**
+- `src/lib/site.ts`:
+  - `OPERATOR`: the owner's GitHub profile.
+  - `PLAIN_HTTP`: an `http://` site origin other than loopback.
+- `src/app/about/page.tsx`, `src/app/terms/page.tsx`: name the operator. Terms' photo paragraph now covers species photographs only, and says the owner's eight pictures have no recorded licence and are not offered for reuse.
+- `src/app/privacy/page.tsx`: logs are deleted after 14 days; on plain HTTP, a notice that passwords travel unencrypted.
+- `src/components/account/SignUpForm.tsx`: the same notice in the password hint, on plain HTTP only.
+- `src/components/map/MapExplorer.tsx`: without a secure context, "Near me" says that browsers share a location only with HTTPS sites. Before, it reported "No location was shared".
+- `src/app/admin/staff/page.tsx`: without the clipboard API (plain HTTP), "Copy link" selects the link and says to press ⌘C or Ctrl+C. Before, it threw.
+- `next.config.ts`: no `Cross-Origin-Opener-Policy` on a plain-HTTP origin. Browsers ignore it there and logged an error on every page.
+
+**Backend:**
+- `deploy/nginx/logs.conf` (new, included by `http.conf` and both `https.conf` servers): request and error logs go to `/var/log/wildward` in a new `nginx_logs` volume, not to Docker's log.
+- `scripts/rotate-logs.sh` (new): daily from cron. It starts new files and deletes rotated ones last written more than 13 days ago, less an hour of slack, so no line is kept longer than 14 days.
+- `deploy/.env.prod.example`: the settings for a site with no domain; `CONTACT_URL` filled with the GitHub profile.
+
+**Docs:**
+- DECISIONS D-092.
+- `OWNER_REVIEW` (every item answered, signed off), `DEPLOY_CHECKLIST` (section A answered; settings and checks for plain HTTP), `DATA_SOURCES` (the eight pictures stay **pending**: launched by decision, licence unknown).
+- `DEPLOYMENT` ("Without a domain" and "Logs" sections, volumes, shared-VPS note), ARCHITECTURE, AGENTS.md and README (`rotate-logs.sh`).
+- The memory note on the owner's free-and-legal rule now records this exception.
+
+**Commands run, with results:**
+| Command | Result |
+|---|---|
+| frontend `npm run typecheck`, `npm run lint` (after each change) | pass, pass (0 warnings) |
+| frontend `npm run test:e2e` after the text and HTTP changes | **103 passed, 5 skipped**, 0 failed |
+| frontend `npm run test:e2e` after the `next.config.ts` change | **103 passed, 5 skipped**, 0 failed |
+| backend `npm run lint`; `bash -n scripts/rotate-logs.sh` | pass; pass |
+
+**Plain-HTTP rehearsal.**
+- **Setup:** throwaway project `wildward-rehearsal`; `SITE_URL=http://wildward.test:8088`, `COOKIE_SECURE=false`, Nginx bound to 127.0.0.1. Chrome mapped `wildward.test` to 127.0.0.1 (`--host-resolver-rules`). The origin is then not secure, as for a server reached by its IP address, but nothing left this Mac.
+- **Content:** regions, vocab, an admin and the pilot catalogue, published with `publish-drafts.mjs` from a folder with no `.env`: published 3, failed 0.
+- **Teardown:** the stack, its volumes, both images and the env file were removed afterwards.
+
+| Check | Result |
+|---|---|
+| `window.isSecureContext` | `false` (the rehearsal matches plain HTTP by IP) |
+| About, Terms, Privacy | GitHub link as operator (About, Terms) and contact (About, Privacy); "deleted after 14 days"; the plain-HTTP notice; "not offered for reuse" for the owner's pictures |
+| console on `/`, `/map`, sign-up, staff pages | first run: one COOP error on every page; after the `next.config.ts` change and a web rebuild: **none**, and no COOP header is sent |
+| "Near me" | shows the HTTPS message |
+| visitor sign-up, then `/account` | lands on `/`; cookies `ww_account` (HttpOnly) and `ww_account_csrf`, no Secure flag; `/account` shows the name |
+| staff sign-in | lands on `/admin`; `ww_session`, `ww_csrf`, `ww_device`. On `/admin`, 3 species and 3 of 3 thumbnails. (A first check counted the list before it had loaded.) |
+| staff invite, then "Copy link" | the link field is focused and fully selected; the "press ⌘C or Ctrl+C" message shows |
+| Nginx logs | 677 request lines in `/var/log/wildward/access.log`; **0** request lines in `docker compose logs nginx` (start-up notices only) |
+| `scripts/rotate-logs.sh`, with planted rotated files aged 15, 13½ and 12 days | access and error logs moved to dated files, Nginx reopened them, and a new request went to a fresh `access.log`. Deleted: the 15- and 13½-day files. Kept: the 12-day file |
+| `backup.sh` → `down -v` → `up` → `restore.sh --yes` (the compose file changed) | every count equal to the manifest (3 published, 12 WebP files); profile 200; `validate-catalogue` PASS |
+
+**Known gaps:**
+- Not deployed: the agent has no access to the owner's VPS.
+- The plain-HTTP site shows "Not secure", and sign-in passwords cross the network unencrypted (D-092).
+- The rehearsal ran on macOS arm64, not on the VPS.
+- `rotate-logs.sh` deletes nothing unless cron runs it every day.
+
 ## 2026-12-14: Deployment preparation: full gate, production rehearsal with the full catalogue, five fixes (owner request, no milestone; D-091)
 
 The owner asked for the application to be prepared for deployment. **Nothing was deployed publicly** (PLAN §12). The production stack was last rehearsed in M5 (43 species, before D-057 to D-090). This task re-ran every check, then rehearsed a first deployment of today's code with the full catalogue on a throwaway local stack. Five problems were found and fixed. The launch-day checklist is new.

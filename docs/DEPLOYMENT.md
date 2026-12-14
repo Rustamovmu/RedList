@@ -29,7 +29,7 @@ flowchart LR
 
 - **Start order:** `db` healthy → `migrate` exits 0 → `api` healthy → `web` healthy → `nginx`. A failed migration stops the deploy before the new API serves traffic.
 - **The database is not reachable from outside.** It has no published port. Its network `db_net` is `internal`, so it has no route to the internet. Only `migrate` and `api` share that network with it; the web app and Nginx cannot reach it. The rehearsal checked each of these points.
-- **Volumes:** `db_data` (PostgreSQL) and `media` (WebP variants at `/data/media`). Both are in the backup.
+- **Volumes:** `db_data` (PostgreSQL) and `media` (WebP variants at `/data/media`), both in the backup; `nginx_logs` (request and error logs, deleted after 14 days, not backed up; see Logs).
 - **Containers:** `api` and `web` run as the unprivileged `node` user with `cap_drop: ALL`, and every service has `no-new-privileges`.
 
 Files: `deploy/docker-compose.prod.yml`, `deploy/compose.sh` (wrapper), `deploy/.env.prod.example`, `deploy/nginx/`, `Dockerfile`, `../RedList-frontend/Dockerfile`, `scripts/backup.sh`, `scripts/restore.sh`.
@@ -82,7 +82,7 @@ Then sign in at `/sign-in` (the form for everyone; staff go on to the staff area
 | `CONTACT_URL` | Optional contact link on `/about` and `/privacy`. Built into the web image. |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | Database credentials. Use letters and digits only, because the password goes into a URL. |
 | `REVALIDATE_SECRET` | Shared by the API and the web app's revalidate hook (at least 24 characters). |
-| `COOKIE_SECURE` | `true` in production; staff and visitor cookies then use the `__Host-` prefix. A local rehearsal on `http://127.0.0.1` works with `true` too (Chrome treats the loopback address as secure; checked on 2026-12-14). Set `false` only for plain HTTP on another host name. |
+| `COOKIE_SECURE` | `true` behind HTTPS; staff and visitor cookies then use the `__Host-` prefix. **`false` on plain HTTP** (no domain, see below): browsers drop Secure cookies on `http://` pages, so nobody could sign in. A local rehearsal on `http://127.0.0.1` works with `true` (Chrome treats the loopback address as secure; checked on 2026-12-14). |
 | `LOGIN_IP_LIMIT` | Optional. Sign-in, sign-up and one-time link attempts per client address per 15 minutes (default 20). Leave it unset; only the throwaway e2e stack raises it (D-066). |
 | `HTTP_BIND`, `HTTP_PORT` | Where Nginx listens on the host. |
 | `NGINX_SITE_CONF` | `./nginx/http.conf` or `./nginx/https.conf` (see TLS). |
@@ -93,6 +93,22 @@ Then sign in at `/sign-in` (the form for everyone; staff go on to the staff area
 Choose one option:
 - **TLS in front of the container** (recommended on a shared VPS that already runs a host Nginx, Caddy or a load balancer). Keep `HTTP_BIND=127.0.0.1` and `NGINX_SITE_CONF=./nginx/http.conf`, and proxy the host's 443 to `127.0.0.1:HTTP_PORT` with `X-Forwarded-Proto: https`. Set HSTS on the front proxy.
 - **TLS in this container.** Get a certificate (for example with certbot on the host, which is free). Set `NGINX_SITE_CONF=./nginx/https.conf`, replace `example.org` in that file, uncomment the 443 port and the `/etc/letsencrypt` mount in `docker-compose.prod.yml`, and set `HTTP_BIND=0.0.0.0`. HSTS starts at one day: raise it to a year once HTTPS has worked for a while. The config passed `nginx -t` with a test certificate, but it has not served real traffic.
+
+### Without a domain (plain HTTP on the server's address)
+The owner's choice for this project (D-092): the site is reached at the server's IP address, with no domain and so no certificate.
+- **Settings in `deploy/.env.prod`:**
+  - `SITE_URL=http://<server address>`, with `:<port>` unless the port is 80
+  - `COOKIE_SECURE=false`
+  - `HTTP_BIND=0.0.0.0`
+  - `HTTP_PORT=80`, or a free port if another web server on the host already uses 80 (Shared VPS rules)
+  - `NGINX_SITE_CONF=./nginx/http.conf`
+- **Firewall:** open that port, for example `sudo ufw allow 80/tcp` if the host uses ufw.
+- **What it costs:**
+  - Browsers mark the site "Not secure".
+  - What visitors and staff type, passwords included, crosses the network unencrypted. The privacy page and the sign-up form say so on plain HTTP (`PLAIN_HTTP` in the frontend's `src/lib/site.ts`). Use an admin password you use nowhere else, and sign in only from networks you trust.
+  - Browsers offer location and the clipboard only to HTTPS pages. "Near me" on the map says so instead of asking, and the staff page's "Copy link" selects the link for ⌘C or Ctrl+C.
+  - No HSTS.
+- **Adding HTTPS later, free:** point a host name at the server (any name you control, or a free one), take a certbot certificate, then follow TLS above. Set `SITE_URL=https://…` and `COOKIE_SECURE=true`, and rebuild: `up -d --build`.
 
 ### Content
 Imports run inside the API container, so photos land in the `media` volume. Imports only create drafts: images still need approval and drafts still need publication.
@@ -147,7 +163,19 @@ scripts/backup.sh                         # always back up before an update that
 ./deploy/compose.sh exec api node dist/cli/validate-catalogue.js
 ```
 - **Cache:** the web container's Next.js data cache lives in its own filesystem. A rebuild creates a new container, so the cache starts empty. This matters after API contract changes (D-021). If you restart without a rebuild after changing data by hand, recreate the web container: `./deploy/compose.sh up -d --force-recreate web`.
-- **Logs:** `./deploy/compose.sh logs -f api web nginx`. Nginx access logs contain client IP addresses; keep them only as long as you need them. Every container's log is capped at 3 files of 10 MB (`x-logging` in the compose file, D-091). That bounds disk use, not time: how long logs are kept is still open (OWNER_REVIEW question 2).
+- **Logs:** see Logs below.
+
+### Logs
+- **Requests and errors with client addresses:** only Nginx logs them. It writes them to files in the `nginx_logs` volume (`deploy/nginx/logs.conf`), not to Docker's log:
+  ```bash
+  ./deploy/compose.sh exec nginx tail -f /var/log/wildward/access.log    # or error.log
+  ```
+- **Kept for 14 days (owner decision, D-092).** `scripts/rotate-logs.sh` starts new files and deletes rotated ones before any line in them is more than 14 days old. It must run every day from the host's cron:
+  ```
+  0 0 * * * cd /srv/RedList-backent && scripts/rotate-logs.sh >> /var/log/wildward-rotate.log 2>&1
+  ```
+  These logs are not in the backup.
+- **Everything else** (`./deploy/compose.sh logs -f api web`, plus Nginx's start-up notices): no client addresses. The API logs a request id and path on errors. Docker caps each container's log at 3 files of 10 MB (`x-logging`, D-091).
 
 ### Migration rollback limits
 - Migrations only go **forward**. Drizzle keeps no down migrations, and `drizzle-kit push` is never used outside local development.
@@ -201,7 +229,7 @@ Use this to recover from data loss, to undo a bad migration, or to move to a new
 ## Shared VPS rules (PLAN §13)
 - Use an explicit `COMPOSE_PROJECT_NAME` and explicit host ports. Never use `docker compose down -v` without `-p` (the wrapper always adds it).
 - `deploy/compose.sh` only ever touches the project named in its env file. Never run `docker system prune`, `docker volume prune` or similar host-wide commands on a shared host.
-- Bind Nginx to `127.0.0.1` when a host proxy already owns 80/443.
+- Bind Nginx to `127.0.0.1` when a host proxy already owns 80/443. Without a domain (above) and with port 80 taken, use another free port and put it in `SITE_URL`.
 
 ## Not done
 - Nothing has been deployed publicly. TLS has not been tested with a real certificate.

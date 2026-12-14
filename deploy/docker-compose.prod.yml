@@ -100,6 +100,8 @@ services:
       # - "${HTTPS_BIND:-0.0.0.0}:${HTTPS_PORT:-443}:443"
     volumes:
       - ./nginx:/etc/nginx/wildward:ro
+      # Request and error logs (client addresses), rotated and deleted after 14 days by scripts/rotate-logs.sh (D-092).
+      - nginx_logs:/var/log/wildward
       - ${NGINX_SITE_CONF:-./nginx/http.conf}:/etc/nginx/conf.d/default.conf:ro
       # - ${TLS_CERT_DIR:-/etc/letsencrypt}:/etc/letsencrypt:ro
     depends_on:
@@ -122,3 +124,4 @@ networks:
 volumes:
   db_data:
   media:
+  nginx_logs:

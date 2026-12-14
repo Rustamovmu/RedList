@@ -36,6 +36,7 @@ npm run typecheck && npm run lint && npm test && npm run build   # tests need .e
 ./deploy/compose.sh up -d --build --wait   # production stack (needs deploy/.env.prod; docs/DEPLOYMENT.md)
 scripts/backup.sh                         # PostgreSQL + media of the production stack → BACKUP_DIR
 scripts/restore.sh <backup-dir> --yes     # DESTRUCTIVE restore of the production stack
+scripts/rotate-logs.sh                    # daily from cron: rotate the production Nginx logs, delete them after 14 days (D-092)
 ```
 CI: `.github/workflows/ci.yml` in each repo runs the same commands on GitHub's standard runners (free for public repos, D-033).
 Frontend (`RedList-frontend/`):

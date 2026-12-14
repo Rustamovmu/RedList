@@ -1339,3 +1339,45 @@ PLAN §3: "Add `pg_trgm` only when a failing test shows it is needed." Three new
 - `docker compose logs` shows at most about 30 MB per container.
 - The sitemap costs one render per request; a crawler that fetches it often reads the data cache, not the API.
 - The checklist for the launch itself is `docs/launch/DEPLOY_CHECKLIST.md`.
+
+## D-092 Launch decisions: a portfolio site on the owner's server by IP over plain HTTP, the owner's pictures kept, GitHub as operator and contact, logs kept 14 days (2026-12-14, owner request)
+**Context:** OWNER_REVIEW listed the texts and questions only the owner can settle. On 2026-12-14 the owner answered: the site is for their resume and portfolio, nobody else uses it, and they just need it deployed.
+**Decision (the owner's answers, then how each is carried out):**
+- **The eight owner-supplied pictures launch as they are** (OWNER_REVIEW items 9–14). These are the home collage, the Explore, Map, Compare and About headers, and the band's bird, frog and butterfly. The owner asked for no licensed replacements.
+  - This is not a licence. Creators and licences stay unknown, and /credits keeps saying "not recorded" for the band animals.
+  - Terms said every photograph is under a licence listed on /credits (CC0, PDM, CC BY or CC BY-SA), which is untrue for these eight. It now says so for species photographs only, and says the owner's pictures are not offered for reuse.
+  - The licence allow-list (AGENTS.md) is unchanged. This is a recorded exception.
+- **Texts:** the owner approved privacy, terms and the support review criteria. About, methodology, the home page's "how we source facts" and the status-check note were not commented on and launch as drafted. Changes made after the approval:
+  - About and Terms name the operator.
+  - The Terms photo paragraph is corrected (above).
+  - Privacy states the 14 days.
+  - On plain HTTP, Privacy says that passwords travel unencrypted.
+- **Operator and contact: the owner's GitHub profile,** https://github.com/Rustamovmu.
+  - `OPERATOR` in the frontend's `src/lib/site.ts`, named on About and Terms.
+  - `CONTACT_URL` filled in `deploy/.env.prod.example`, so About and Privacy show it.
+  - No real name is used.
+- **No process for reporting errors or asking for takedowns** (question 4). The contact link is the only way to reach the owner.
+- **Logs are kept 14 days** (question 2).
+  - Only Nginx logs client addresses. The API logs a request id and path on errors, and the web app logs no requests.
+  - Nginx now writes its request and error logs to files in an `nginx_logs` volume (`deploy/nginx/logs.conf`), not to Docker's log.
+  - `scripts/rotate-logs.sh`, run daily from the host's cron, starts new files. It deletes rotated ones once they were last written more than 13 days ago, less an hour of slack. Each rotated file holds at most one day, so no line is kept longer than 14 days.
+  - Docker's size cap (D-091) stays for the other logs.
+- **All published content launches as it is** (question 7):
+  - statuses second-hand from Wikidata (D-027), with the hand-check sheet unused;
+  - Wikipedia population figures;
+  - trend Unknown.
+- **The support directory launches empty** (question 5). It has no entries, and adding the candidates (`SUPPORT_CANDIDATES.md`) means choosing pages and writing descriptions: an editorial step the owner can take later in `/admin/support`.
+- **Hosting: the owner's VPS, reached by its IP address, with no domain** and so no certificate.
+  - `SITE_URL=http://<address>`, `COOKIE_SECURE=false` (browsers drop Secure cookies on `http://` pages), `HTTP_BIND=0.0.0.0` (DEPLOYMENT "Without a domain").
+  - `PLAIN_HTTP` (true for an `http://` origin other than loopback) adds a notice to Privacy and to the sign-up form's password hint.
+  - Browsers give location and the clipboard only to HTTPS pages. "Near me" now says so instead of reporting that no location was shared. The staff "Copy link" button selects the link for the keyboard instead of throwing.
+- **Not answered, and not blocking per the owner:**
+  - jurisdiction and privacy law (question 1);
+  - a licence for the site's own text (question 3);
+  - IUCN terms (question 6: moot while the hand-check sheet is unused);
+  - the "Wildward" trademark check.
+
+**Consequences:**
+- The site shows "Not secure", and passwords cross the network unencrypted. The owner's admin password must be one used nowhere else. HTTPS can be added later for free with any host name (DEPLOYMENT "Without a domain").
+- A rights holder of one of the eight pictures could ask for its removal; the owner accepts that.
+- The `nginx_logs` volume is not backed up. Without the daily cron, logs are not deleted; DEPLOY_CHECKLIST lists the cron line.

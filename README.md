@@ -61,6 +61,7 @@ cp deploy/.env.prod.example deploy/.env.prod     # fill in; never commit it
 ./deploy/compose.sh up -d --build --wait
 scripts/backup.sh                                 # PostgreSQL + media → BACKUP_DIR (copy it off the host)
 scripts/restore.sh <backup-dir> --yes             # destructive; see the runbook
+scripts/rotate-logs.sh                            # daily from cron: Nginx logs kept 14 days
 ```
 
 ## Everyday commands
@@ -79,6 +80,7 @@ scripts/restore.sh <backup-dir> --yes             # destructive; see the runbook
 | `npm run validate:catalogue` | quality report over everything published (citations, image licences, no drafts, compare units) |
 | `./deploy/compose.sh …` | docker compose for the production stack (project name, file and env file added) |
 | `scripts/backup.sh` / `scripts/restore.sh <dir> --yes` | back up or restore PostgreSQL and media of the production stack |
+| `scripts/rotate-logs.sh` | rotate the production Nginx logs and delete them after 14 days; run daily from cron |
 
 ## Layout
 
@@ -97,7 +99,7 @@ src/quality/            validate:catalogue
 catalogue/              real-catalogue import files (sources checked, see notes in each file)
 src/fixtures/           SYNTHETIC dev fixtures
 src/cli/                migrate, seed-regions, seed-vocab, seed-fixtures, admin-create, staff-link, export-openapi, e2e-prepare, import, links-check, validate-catalogue, status-check
-scripts/                setup-local-db.sh (Postgres.app), check-db.cjs (connection test), backup.sh, restore.sh, publish-drafts.mjs (submit and publish drafts through the staff API: in development, and for the first production load, docs/DEPLOYMENT.md "Content")
+scripts/                setup-local-db.sh (Postgres.app), check-db.cjs (connection test), backup.sh, restore.sh, rotate-logs.sh (production Nginx logs, 14 days), publish-drafts.mjs (submit and publish drafts through the staff API: in development, and for the first production load, docs/DEPLOYMENT.md "Content")
 deploy/                 production compose, compose.sh wrapper, .env.prod.example, nginx/ (http.conf, https.conf)
 Dockerfile              production API image (compiled JS, runs as node)
 test/integration/       PostGIS integration tests (auth, publication, catalogue, geography, support, integrity, health, content-ops, import, quality, status-check)
