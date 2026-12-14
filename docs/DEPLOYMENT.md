@@ -1,6 +1,6 @@
 # Deployment and operations
 
-How to run Wildward in production with Docker Compose, keep it backed up, and restore it. **Public deployment needs separate authorization from the owner (PLAN §12).** Nothing here has been deployed publicly. The stack was rehearsed locally (COMPLETED_TASKS, M5).
+How to run Wildward in production with Docker Compose, keep it backed up, and restore it. **Public deployment needs separate authorization from the owner (PLAN §12).** Nothing here has been deployed publicly. The stack was rehearsed locally in M5 (2026-11-21) and again with the full catalogue on 2026-12-14 (COMPLETED_TASKS). **The launch-day checklist, with what the owner still has to settle, is `docs/launch/DEPLOY_CHECKLIST.md`.**
 
 ## What runs
 
@@ -82,7 +82,7 @@ Then sign in at `/sign-in` (the form for everyone; staff go on to the staff area
 | `CONTACT_URL` | Optional contact link on `/about` and `/privacy`. Built into the web image. |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | Database credentials. Use letters and digits only, because the password goes into a URL. |
 | `REVALIDATE_SECRET` | Shared by the API and the web app's revalidate hook (at least 24 characters). |
-| `COOKIE_SECURE` | `true` in production; staff and visitor cookies then use the `__Host-` prefix. Only a local rehearsal on plain HTTP sets `false`. |
+| `COOKIE_SECURE` | `true` in production; staff and visitor cookies then use the `__Host-` prefix. A local rehearsal on `http://127.0.0.1` works with `true` too (Chrome treats the loopback address as secure; checked on 2026-12-14). Set `false` only for plain HTTP on another host name. |
 | `LOGIN_IP_LIMIT` | Optional. Sign-in, sign-up and one-time link attempts per client address per 15 minutes (default 20). Leave it unset; only the throwaway e2e stack raises it (D-066). |
 | `HTTP_BIND`, `HTTP_PORT` | Where Nginx listens on the host. |
 | `NGINX_SITE_CONF` | `./nginx/http.conf` or `./nginx/https.conf` (see TLS). |
@@ -95,21 +95,36 @@ Choose one option:
 - **TLS in this container.** Get a certificate (for example with certbot on the host, which is free). Set `NGINX_SITE_CONF=./nginx/https.conf`, replace `example.org` in that file, uncomment the 443 port and the `/etc/letsencrypt` mount in `docker-compose.prod.yml`, and set `HTTP_BIND=0.0.0.0`. HSTS starts at one day: raise it to a year once HTTPS has worked for a while. The config passed `nginx -t` with a test certificate, but it has not served real traffic.
 
 ### Content
-Imports run inside the API container, so photos land in the `media` volume:
+Imports run inside the API container, so photos land in the `media` volume. Imports only create drafts: images still need approval and drafts still need publication.
+
+**First load of the catalogue** (181 published species; D-091). Load the four files in this order, dry run first:
 ```bash
-./deploy/compose.sh exec api node dist/cli/import.js catalogue/batch-1.json --dry-run
-./deploy/compose.sh exec api node dist/cli/import.js catalogue/batch-1.json --apply
+for f in pilot batch-1 batch-2 batch-3; do
+  ./deploy/compose.sh exec api node dist/cli/import.js catalogue/$f.json --dry-run
+done
+for f in pilot batch-1 batch-2 batch-3; do
+  ./deploy/compose.sh exec api node dist/cli/import.js catalogue/$f.json --apply
+done
+```
+Then approve the images and publish the drafts from the host, through Nginx, with the normal checklist, audit log and revalidation. The script needs Node 22 on the host; it asks for the admin password without echoing it. `--approve-media` is an admin review decision: the images' licences and creators were checked when the import files were made (D-047, D-069). `--skip` leaves out the two profiles without a photo that the dev catalogue keeps archived (D-046).
+```bash
+export API_URL=http://127.0.0.1:8080/api/v1 WEB_ORIGIN=https://your.site ADMIN_EMAIL=you@example.org
+node scripts/publish-drafts.mjs --dry-run --skip=acropora-palmata,dryococelus-australis
+node scripts/publish-drafts.mjs --approve-media --skip=acropora-palmata,dryococelus-australis
 ./deploy/compose.sh exec api node dist/cli/validate-catalogue.js
 ./deploy/compose.sh exec api node dist/cli/links-check.js
 ```
-The import files in `catalogue/` are copied into the API image at build time. A new import file therefore needs a rebuild (`up -d --build`), or `docker compose cp` into the container. Imports only create drafts: images still need approval and drafts still need review and publication in `/admin`.
+Use the `HTTP_PORT` from `deploy/.env.prod` in `API_URL`, and the exact `SITE_URL` as `WEB_ORIGIN` (the API rejects any other origin).
+
+**Later imports:** the same `--dry-run`, `--apply`, then review in `/admin` or the script with `--only-file=catalogue/<file>.json`. The import files in `catalogue/` are copied into the API image at build time. A new import file therefore needs a rebuild (`up -d --build`), or `docker compose cp` into the container.
 
 ## Nginx
 - `/api/v1/*` → API; everything else → web. `/api/revalidate` and `/api/docs` return 404 from outside, because the API calls the web app's hook directly on the private network.
 - **Rate limits** (per client IP):
-  - staff login: 10 per minute, burst 10
+  - sign-in, sign-up and one-time links (`auth/sign-in`, `account/sign-up`, `staff/auth/login`, `staff/auth/link/check`, `staff/auth/link/redeem`): 10 per minute, burst 10, shared by these routes (D-091). The API keeps its own limit behind it: 20 attempts per address per 15 minutes, and a lockout per email.
   - the API: 30 requests/s, burst 120
-  - images (`/api/v1/media/`) are not limited, because a list page loads one per card and a classroom may share one address
+  - images are not limited: public ones (`/api/v1/media/`), because a list page loads one per card and a classroom may share one address, and staff previews (`/api/v1/staff/media/<id>/preview/…`, staff session required), because the staff species list shows one per species (D-091)
+  - scripts that call the API in a loop must wait and retry on 429; `scripts/publish-drafts.mjs` does
   - over the limit, the answer is 429
 - **Uploads:** 16 MB on `/api/v1/` (`MEDIA_MAX_BYTES` is 15 MB); 1 MB elsewhere.
 - **gzip** for JSON, GeoJSON, JS, CSS, SVG. The basemap goes from 573 kB to 198 kB.
@@ -132,7 +147,7 @@ scripts/backup.sh                         # always back up before an update that
 ./deploy/compose.sh exec api node dist/cli/validate-catalogue.js
 ```
 - **Cache:** the web container's Next.js data cache lives in its own filesystem. A rebuild creates a new container, so the cache starts empty. This matters after API contract changes (D-021). If you restart without a rebuild after changing data by hand, recreate the web container: `./deploy/compose.sh up -d --force-recreate web`.
-- **Logs:** `./deploy/compose.sh logs -f api web nginx`. Nginx access logs contain client IP addresses; keep them only as long as you need them.
+- **Logs:** `./deploy/compose.sh logs -f api web nginx`. Nginx access logs contain client IP addresses; keep them only as long as you need them. Every container's log is capped at 3 files of 10 MB (`x-logging` in the compose file, D-091). That bounds disk use, not time: how long logs are kept is still open (OWNER_REVIEW question 2).
 
 ### Migration rollback limits
 - Migrations only go **forward**. Drizzle keeps no down migrations, and `drizzle-kit push` is never used outside local development.
@@ -181,7 +196,7 @@ Use this to recover from data loss, to undo a bad migration, or to move to a new
    - **Visitor accounts deleted after that backup was made come back with it** (D-066). No record of deletions is kept, so they cannot be replayed. The privacy page tells visitors this can happen and that they can delete the account again.
 6. **Record it:** the date, the backup used, and the result.
 
-**Rehearsed** on 2026-11-21 against the local stack, through backup → `down -v` → empty stack → restore; see COMPLETED_TASKS (M5). Repeat the rehearsal after any change to the scripts or the compose file, and at least before each release.
+**Rehearsed** on 2026-11-21 against the local stack (M5, 43 species), and on 2026-12-14 with the full catalogue (181 species, 707 image files; backup 3 s, restore 30 s), through backup → `down -v` → empty stack → restore; see COMPLETED_TASKS. Repeat the rehearsal after any change to the scripts or the compose file, and at least before each release.
 
 ## Shared VPS rules (PLAN §13)
 - Use an explicit `COMPOSE_PROJECT_NAME` and explicit host ports. Never use `docker compose down -v` without `-p` (the wrapper always adds it).
@@ -191,5 +206,5 @@ Use this to recover from data loss, to undo a bad migration, or to move to a new
 ## Not done
 - Nothing has been deployed publicly. TLS has not been tested with a real certificate.
 - Media is on a local volume only. There is no S3-compatible storage adapter (BACKLOG).
-- CI workflows exist (`.github/workflows/ci.yml` in each repo, D-033) but have not run on GitHub yet; every check in COMPLETED_TASKS was run by hand.
+- CI (`.github/workflows/ci.yml` in each repo, D-033) runs on every push to `develop` and `main`. Its last runs, on 2026-12-13, passed in both repos. It builds and tests the apps, but it does not build the production images or run this stack; that is the rehearsal above.
 - No external uptime monitoring or alerting; the health checks only restart containers locally.

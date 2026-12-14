@@ -1,5 +1,93 @@
 # Completed tasks
 
+## 2026-12-14: Deployment preparation: full gate, production rehearsal with the full catalogue, five fixes (owner request, no milestone; D-091)
+
+The owner asked for the application to be prepared for deployment. **Nothing was deployed publicly** (PLAN §12). The production stack was last rehearsed in M5 (43 species, before D-057 to D-090). This task re-ran every check, then rehearsed a first deployment of today's code with the full catalogue on a throwaway local stack. Five problems were found and fixed. The launch-day checklist is new.
+
+**Backend:**
+- `deploy/nginx/locations.conf`:
+  - The sign-in limit (10 per minute, burst 10) now covers `auth/sign-in`, `account/sign-up`, `staff/auth/login` and `staff/auth/link/check|redeem`. Before, it covered only `staff/auth/login`, which the web app has not called since D-066.
+  - Staff image previews (`GET /api/v1/staff/media/<id>/preview/<w>.webp`) are exempt from the API rate limit, like public images.
+- `deploy/docker-compose.prod.yml`: every service logs to `json-file`, capped at 3 × 10 MB (`x-logging` anchor).
+- `scripts/publish-drafts.mjs`:
+  - works without a `.env`: takes `API_URL`, `WEB_ORIGIN` and `ADMIN_EMAIL` from the environment, and stops with a clear message if the origin or email is missing;
+  - retries on 429 with a backoff, except for the sign-in itself;
+  - new `--skip=slug,…` option.
+
+**Frontend:**
+- `src/app/sitemap.ts`: rendered per request (`dynamic = 'force-dynamic'`, was `revalidate = 3600`).
+- `e2e/pages.spec.ts`: the sitemap test checks that no `x-nextjs-cache` header is sent.
+
+**Docs:**
+- DECISIONS D-091.
+- New `docs/launch/DEPLOY_CHECKLIST.md`.
+- DEPLOYMENT:
+  - the first catalogue load on a server;
+  - rate limits and logs;
+  - the `COOKIE_SECURE` note;
+  - rehearsal dates;
+  - the CI line (it has run on GitHub; the last runs passed).
+- ARCHITECTURE, README (scripts line), OWNER_REVIEW question 2 (logs are capped by size, but the retention period is still open).
+
+**What the rehearsal found:**
+| Problem | Seen | Fix |
+|---|---|---|
+| Nginx's sign-in limit missed every sign-in route the web app uses | config review against D-066 | regex location shared by the five routes |
+| Staff species list lost thumbnails | `/admin` with 181 species: 125 previews 200, **56 × 429** | previews exempt; after the fix 181 × 200, anonymous still 401 |
+| Publish script could not load a catalogue through Nginx | first run: published 31, **150 failed with 429** | retry on 429; the second run published the other 150, failed 0 |
+| Publish script needed a `.env` | read `../.env` unconditionally | optional; environment variables |
+| Sitemap without species after each new container | right after the restore: **0** species URLs (181 before), `x-nextjs-cache: HIT` | per-request sitemap; after rebuilding the web image and recreating it, 181 straight away |
+
+**Commands run, with results.** Backend tests and e2e ran on Docker's PostGIS (port 5433, `npm run db:up`). Docker Desktop 29.9.3 was not running and was started for this task.
+| Command | Result |
+|---|---|
+| backend `npm run typecheck`, `lint`, `npm test -- --runInBand`, `build` | pass, pass, **307/307** (20 suites), pass |
+| backend `npm run openapi:export` | no drift in `openapi.json` |
+| frontend `npm run typecheck`, `lint`, `contracts:generate` | pass, pass (0 warnings), no drift |
+| frontend `npm run test:e2e` (before the sitemap change) | **103 passed, 5 skipped**, 0 failed |
+| sitemap e2e test with the old `revalidate = 3600` put back for one run | fails as intended, on desktop and 360 px (`x-nextjs-cache` received `"HIT"`) |
+| frontend `typecheck`, `lint`, `test:e2e` (after the change) | pass, pass, **103 passed, 5 skipped**, 0 failed |
+| backend `npm run lint` after the script and config changes | pass |
+| `node --check scripts/publish-drafts.mjs` | pass |
+| `npx eslint scripts/publish-drafts.mjs` (outside the lint scope) | 22 `no-undef` on Node globals (`process`, `console`, `fetch`, `setTimeout`); 18 of the same kind at HEAD |
+
+**Production rehearsal.**
+- **Setup:** project `wildward-rehearsal` on `127.0.0.1:8088`, `COOKIE_SECURE=true`, random secrets never printed, built from the working copies (backend 8758f1f, frontend 8ccb5b9, plus this task's changes).
+- **Browser checks:** installed Chrome, through Playwright.
+- **Teardown:** the stack, its volumes, both images and `deploy/.env.rehearsal` were removed afterwards.
+
+| Step | Result |
+|---|---|
+| `compose.sh build`, then `up -d --wait` | api 637 MB, web 569 MB. db, api, web and nginx healthy; migrate exited 0 |
+| `nginx -t`; container log settings | syntax ok; `json-file`, `max-size` 10m, `max-file` 3 on every service |
+| networks and users | `db_net` and `app_net` internal; web cannot resolve `db`; db has no DNS out; only nginx publishes a port (127.0.0.1:8088); api and web run as `node` |
+| `seed-regions.js`, `seed-vocab.js`, `admin-create.js` in the container | 177 countries + 29 marine areas; 21 habitats, 18 threats; admin created |
+| `import.js` with `--dry-run`, then `--apply`, for pilot, batch-1, batch-2 and batch-3 | dry runs: 45, 760, 740 and 1,850 changes. Applies: 45, 759, 740 and 1,850 (batch-1 shares one change with pilot). 183 species. A second `--apply` of each file: **0 changes** |
+| `publish-drafts.mjs --approve-media --skip=acropora-palmata,dryococelus-australis`, run from the host through Nginx from a folder with no `.env` | see the table above; a missing `WEB_ORIGIN` exits 1 with the message |
+| `validate-catalogue.js` | **PASS**: 181 species, 303 cited numeric claims, 181 licensed images, 16,290 compare pairs, no synthetic fixtures |
+| HTTP through Nginx | the public pages answer 200; `/admin` 307 for an anonymous visitor; `/api/docs` and `/api/revalidate` 404. Page CSP with nonce, API deny-all CSP, `nosniff`, `X-Frame-Options`, COOP |
+| basemap and assets | `world.pmtiles` (45 MB): `HEAD` 200, every `GET` a 206 range. Fonts, sprites, the MapLibre worker, band animals and heroes 200. Natural Earth basemap gzip: 573,248 → 198,320 bytes |
+| browser: `/` (1440 px and 360 px), `/map`, a profile, compare, `/credits` | no console errors, no requests to other hosts, no horizontal overflow, 0 broken images, globe canvas present, map loads the basemap by range requests |
+| browser: visitor sign-up, then `/account` | lands on `/`; cookies `__Host-ww_account` (Secure, HttpOnly) and `__Host-ww_account_csrf` (Secure); `/account` shows the name |
+| browser: staff sign-in on `/sign-in` | lands on `/admin`; `__Host-ww_session`, `__Host-ww_csrf`, `__Host-ww_device`; 183 species listed (181 published + the 2 skipped drafts) |
+| sign-in limit: 16 sign-ins, one email | 5 × 401, then 429 (not labelled by source; the per-email lockout after 5 failures fits). After that, sign-up, `link/check`, `link/redeem` and `staff/auth/login` got 429 **from Nginx**, while `GET /species` stayed 200 |
+| sign-in limit: 15 sign-ins, a new email each, after 65 s | 7 × 401 and 4 × 429 from the API (its per-address budget, partly spent by earlier checks), then 4 × 429 from Nginx from the 12th request on |
+| `scripts/backup.sh` | 2.8 s; `db.dump` 1.2 MB, `media.tar.gz` 71 MB. Manifest: 181 published, 183 revisions, 181 media, 206 regions, 2 staff users (the admin and the importer's account, which has no password), 2,067 audit events, 707 WebP files |
+| `compose.sh down -v`, then `up -d --wait` | volumes removed; 0 species; the snow leopard profile 404 |
+| `restore.sh <dir>` without `--yes` | refused, exit 2 |
+| `restore.sh <dir> --yes` | 30 s; every count equals the manifest |
+| after the restore | `validate-catalogue` PASS; photos 200 `image/webp`; browser pass clean, including staff sign-in; sitemap: see the table above |
+| a first deployment from an empty stack, following DEPLOYMENT "First deployment" and "Content" with the final code | all healthy; imports as above; **published 181; images approved 181; failed 0** in 26 s; `validate-catalogue` PASS; sitemap 181 species |
+
+**Known gaps:**
+- Not deployed. The owner's blockers are in DEPLOY_CHECKLIST section A: authorization, the six unlicensed owner-supplied pictures, policy texts, operator and contact, the open questions, and content accepted for launch.
+- TLS has still not served real traffic.
+- The rehearsal ran on macOS arm64 (Docker Desktop), not on a Linux amd64 server. The base images are multi-arch, but an amd64 build was not tried.
+- No load test.
+- CI does not build the production images or run this stack.
+- No external uptime monitoring.
+- Each `develop` is 2 commits ahead of GitHub, plus this task's changes, so CI has not run on them yet.
+
 ## 2026-12-14: Unused-code and duplicate-code cleanup (owner request, no milestone)
 
 The owner asked for knip (unused files, exports and dependencies) and jscpd (copy-paste) to be run over both repos as a report, then for four of the findings to be fixed. Neither tool was added to `package.json`; both ran once through `npx` (knip 6.56.0, jscpd 5.4.3).

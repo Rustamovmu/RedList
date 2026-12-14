@@ -7,6 +7,13 @@
 #   edge     ordinary bridge: nginx (its published port is the only way in) and api (outbound HTTPS for
 #            links:check and import downloads).
 # Only Nginx publishes a port, bound to HTTP_BIND:HTTP_PORT (127.0.0.1:8080 by default).
+# Container logs (Nginx access lines carry client IP addresses): the json-file driver keeps them until rotated, so
+# cap them by size: at most 3 files of 10 MB per container (D-091). How long logs are kept is the owner's decision
+# (docs/launch/OWNER_REVIEW.md, question 2); size rotation only bounds the disk they use.
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
 services:
   db:
     image: imresamu/postgis:16-3.4 # multi-arch, DECISIONS D-003
@@ -24,6 +31,7 @@ services:
       timeout: 5s
       retries: 20
     security_opt: [no-new-privileges:true]
+    logging: *logging
 
   # One-shot: applies SQL migrations, then exits. The API starts only after it succeeds.
   migrate:
@@ -37,6 +45,7 @@ services:
     networks: [db_net]
     restart: "no"
     security_opt: [no-new-privileges:true]
+    logging: *logging
 
   api:
     image: ${COMPOSE_PROJECT_NAME:-wildward}-api
@@ -60,6 +69,7 @@ services:
     networks: [db_net, app_net, edge]
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
+    logging: *logging
 
   web:
     build:
@@ -79,6 +89,7 @@ services:
     networks: [app_net]
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
+    logging: *logging
 
   nginx:
     image: nginx:1.30.7-alpine
@@ -101,6 +112,7 @@ services:
       timeout: 5s
       retries: 5
     security_opt: [no-new-privileges:true]
+    logging: *logging
 
 networks:
   db_net: { internal: true }

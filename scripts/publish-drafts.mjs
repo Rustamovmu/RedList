@@ -8,21 +8,27 @@
  *   … --only=slug-a,slug-b                                         # limit to these species
  *   … --only-file=catalogue/batch-2.json                           # limit to the species in an import file
  *   node scripts/publish-drafts.mjs …                               # without ADMIN_PASSWORD: asks for it (hidden)
+ *   … --skip=slug-a,slug-b                                         # never publish these species
  *   … --approve-media                                              # also approve the draft's pending images first
  *
  * --approve-media is an admin review decision: use it only after the images' licences and creators were checked
  * (for an import, in the import file and its report). It approves only images attached to the drafts it publishes.
- * Reads ADMIN_EMAIL and WEB_ORIGIN from .env. API_URL defaults to http://localhost:4000/api/v1.
+ * Reads ADMIN_EMAIL, WEB_ORIGIN and PORT from .env when that file exists; the environment wins. API_URL defaults to
+ * http://localhost:4000/api/v1. On a production host (no .env) set API_URL, WEB_ORIGIN and ADMIN_EMAIL, for example
+ * API_URL=http://127.0.0.1:8080/api/v1 WEB_ORIGIN=https://your.site (docs/DEPLOYMENT.md "Content").
  * The password is only read from the environment or the terminal and never written anywhere.
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 
-const env = Object.fromEntries(
-  readFileSync(new URL('../.env', import.meta.url), 'utf8')
-    .split('\n')
-    .filter((l) => /^[A-Z_]+=/.test(l))
-    .map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1).replace(/^["']|["']$/g, '')]),
-);
+const envFile = new URL('../.env', import.meta.url);
+const env = existsSync(envFile)
+  ? Object.fromEntries(
+      readFileSync(envFile, 'utf8')
+        .split('\n')
+        .filter((l) => /^[A-Z_]+=/.test(l))
+        .map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1).replace(/^["']|["']$/g, '')]),
+    )
+  : {};
 const API = process.env.API_URL ?? `http://localhost:${env.PORT ?? 4000}/api/v1`;
 const ORIGIN = process.env.WEB_ORIGIN ?? env.WEB_ORIGIN;
 const EMAIL = process.env.ADMIN_EMAIL ?? env.ADMIN_EMAIL;
@@ -31,7 +37,12 @@ const fromFile = process.argv.find((a) => a.startsWith('--only-file='))?.slice(1
 const ONLY = fromFile
   ? JSON.parse(readFileSync(fromFile, 'utf8')).species.map((s) => s.slug)
   : process.argv.find((a) => a.startsWith('--only='))?.slice(7).split(',');
+const SKIP = process.argv.find((a) => a.startsWith('--skip='))?.slice(7).split(',') ?? [];
 const APPROVE = process.argv.includes('--approve-media');
+if (!ORIGIN || !EMAIL) {
+  console.error('Set WEB_ORIGIN (the site origin) and ADMIN_EMAIL, in .env or in the environment.');
+  process.exit(1);
+}
 
 /** Reads the password from the terminal without echoing it. */
 function askHidden(prompt) {
@@ -72,12 +83,23 @@ if (!PASSWORD) {
 
 let cookie = '';
 let csrf = '';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function call(method, path, body) {
-  const res = await fetch(API + path, {
-    method,
-    headers: { 'content-type': 'application/json', origin: ORIGIN, cookie, ...(csrf ? { 'x-csrf-token': csrf } : {}) },
-    body: body ? JSON.stringify(body) : undefined,
-  });
+  let res;
+  // Through Nginx the API allows 30 requests a second with a burst of 120 (D-030). This script sends about five
+  // per species, so a whole catalogue goes over it: on 429, wait and send the same request again (D-091). Never for
+  // the sign-in itself, whose 429 is the sign-in limit and should not spend more of it.
+  const retries = path === '/staff/auth/login' ? 0 : 8;
+  for (let attempt = 0; ; attempt++) {
+    res = await fetch(API + path, {
+      method,
+      headers: { 'content-type': 'application/json', origin: ORIGIN, cookie, ...(csrf ? { 'x-csrf-token': csrf } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    if (res.status !== 429 || attempt >= retries) break;
+    await res.arrayBuffer();
+    await sleep(Math.max(Number(res.headers.get('retry-after')) * 1000 || 0, 500 * 2 ** Math.min(attempt, 4)));
+  }
   const text = await res.text();
   if (!res.ok) throw new Error(`${method} ${path} → ${res.status} ${text.slice(0, 300)}`);
   return { res, json: text ? JSON.parse(text) : null };
@@ -93,7 +115,7 @@ let approved = 0;
 const failed = [];
 for (const s of species) {
   const newest = [...s.revisions].sort((a, b) => b.version - a.version)[0];
-  if (ONLY && !ONLY.includes(s.slug)) continue;
+  if ((ONLY && !ONLY.includes(s.slug)) || SKIP.includes(s.slug)) continue;
   if (!newest || newest.isPublished || !['draft', 'submitted'].includes(newest.state)) continue;
   console.log(`${DRY ? 'would publish' : 'publishing'} ${s.slug} v${newest.version}`);
   if (DRY) continue;

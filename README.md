@@ -97,7 +97,7 @@ src/quality/            validate:catalogue
 catalogue/              real-catalogue import files (sources checked, see notes in each file)
 src/fixtures/           SYNTHETIC dev fixtures
 src/cli/                migrate, seed-regions, seed-vocab, seed-fixtures, admin-create, staff-link, export-openapi, e2e-prepare, import, links-check, validate-catalogue, status-check
-scripts/                setup-local-db.sh (Postgres.app), check-db.cjs (connection test), backup.sh, restore.sh, publish-drafts.mjs (dev: submit and publish drafts through the staff API)
+scripts/                setup-local-db.sh (Postgres.app), check-db.cjs (connection test), backup.sh, restore.sh, publish-drafts.mjs (submit and publish drafts through the staff API: in development, and for the first production load, docs/DEPLOYMENT.md "Content")
 deploy/                 production compose, compose.sh wrapper, .env.prod.example, nginx/ (http.conf, https.conf)
 Dockerfile              production API image (compiled JS, runs as node)
 test/integration/       PostGIS integration tests (auth, publication, catalogue, geography, support, integrity, health, content-ops, import, quality, status-check)

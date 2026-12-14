@@ -36,7 +36,7 @@ flowchart LR
 | `/about`, `/methodology`, `/sources`, `/privacy`, `/terms` | Information pages. `/sources` lists every source cited by published content. | **done** (2026-11-21). The about page describes a personal portfolio project; set `NEXT_PUBLIC_CONTACT_URL` for a contact link |
 | `/sign-in`, `/sign-up`, `/account` | One sign-in form for everyone: staff go on to `/admin`, visitors stay on the site (back to the page they came from). Optional visitor accounts: sign up, then on `/account` see the account, sign out, change the password or delete the account. **Sign in** sits at the top of every page; signed in, it shows the visitor's name (a person icon below lg) or Staff area | **done** (2026-11-25, D-066, owner request; R2 accounts without email) |
 | `/credits` | Photo credits: credit line, licence (linked to its deed) and source of every photo on a published profile, by species; linked from the footer | **done** (2026-11-23, D-055) |
-| `/sitemap.xml`, `/robots.txt` | SEO, published content only | **done** (2026-11-21), plus Open Graph with the licensed photo and schema.org JSON-LD (`Taxon`, `BreadcrumbList`, `WebSite` search) |
+| `/sitemap.xml`, `/robots.txt` | SEO, published content only | **done** (2026-11-21), plus Open Graph with the licensed photo and schema.org JSON-LD (`Taxon`, `BreadcrumbList`, `WebSite` search). The sitemap renders per request (D-091) |
 | all pages | Accessibility (axe, keyboard), nonce CSP | **done** (M5): `e2e/release.spec.ts` |
 | not-found, error | Fallback pages | **done** |
 
@@ -109,7 +109,7 @@ Swagger UI: `/api/docs` (non-production only).
 | Piece | Holds | Status |
 |---|---|---|
 | `Dockerfile`, `../RedList-frontend/Dockerfile` | production images | **done** (M5) |
-| `deploy/docker-compose.prod.yml`, `deploy/compose.sh`, `deploy/nginx/` | production stack: private networks, migrate step, health checks, Nginx | **done** (M5, D-030) |
+| `deploy/docker-compose.prod.yml`, `deploy/compose.sh`, `deploy/nginx/` | production stack: private networks, migrate step, health checks, Nginx, capped container logs | **done** (M5, D-030); re-rehearsed with the full catalogue on 2026-12-14 (D-091) |
 | `scripts/backup.sh`, `scripts/restore.sh` | PostgreSQL + media backup and restore, rehearsed | **done** (M5) |
 | `.github/workflows/ci.yml` (both repos) | CI on standard GitHub-hosted runners (D-033) | **done** (R1-L); first run on the owner's push |
-| `docs/launch/` | launch-readiness sheets and checklists for people to run: STATUS_CHECK, A11Y_MANUAL_CHECK, USER_TASKS, OWNER_REVIEW | **done** (R1-L) |
+| `docs/launch/` | launch-readiness sheets and checklists for people to run: STATUS_CHECK, A11Y_MANUAL_CHECK, USER_TASKS, OWNER_REVIEW, DEPLOY_CHECKLIST (the launch day itself) | **done** (R1-L; DEPLOY_CHECKLIST 2026-12-14, D-091) |
