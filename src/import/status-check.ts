@@ -3,6 +3,7 @@ import { validate } from 'class-validator';
 import { and, asc, desc, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import { audit } from '../common/audit';
+import { canon } from '../common/json';
 import { Db, Tx } from '../db/db.module';
 import * as s from '../db/schema';
 import { RevisionContentDto, SaveDraftDto } from '../editorial/dto';
@@ -275,20 +276,7 @@ export interface StatusReport {
 
 class DryRunRollback extends Error {}
 
-/** Canonical JSON: keys sorted, null/undefined dropped. */
-function canon(v: unknown): unknown {
-  if (Array.isArray(v)) return v.map(canon);
-  if (v && typeof v === 'object') {
-    const out: Record<string, unknown> = {};
-    for (const k of Object.keys(v as Record<string, unknown>).sort()) {
-      const x = (v as Record<string, unknown>)[k];
-      if (x !== null && x !== undefined) out[k] = canon(x);
-    }
-    return out;
-  }
-  return v;
-}
-const str = (v: unknown) => JSON.stringify(canon(v));
+const str =(v: unknown) => JSON.stringify(canon(v));
 const statusPart = (c: RevisionContentDto) =>
   str({
     a: c.assessments.map((x) => str(x)).sort(),

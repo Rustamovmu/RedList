@@ -1,5 +1,43 @@
 # Completed tasks
 
+## 2026-12-14: Unused-code and duplicate-code cleanup (owner request, no milestone)
+
+The owner asked for knip (unused files, exports and dependencies) and jscpd (copy-paste) to be run over both repos as a report, then for four of the findings to be fixed. Neither tool was added to `package.json`; both ran once through `npx` (knip 6.56.0, jscpd 5.4.3).
+
+**Backend:**
+- `package.json`: `multer` added to the dependencies at the version `@nestjs/platform-express` pins (2.5.0). `src/media/media.controller.ts` imports it, and before this it was installed only as Nest's own dependency. `express` added to the devDependencies (5.2.1, also Nest's version), for `test/unit/security-headers.spec.ts`. `@nestjs/testing` removed: nothing imported it. `package-lock.json` changes only for these three.
+- `src/common/json.ts`: new `canon` (canonical JSON: keys sorted, null and undefined dropped). `src/import/importer.ts` and `src/import/status-check.ts` each had an identical copy, and both now import it. Each file keeps its own `str`, unchanged (the importer's still falls back to `'null'`).
+- `test/integration/publication.spec.ts`: uses `test/workflow.ts` (`content`, `save`, `submit`, `publish`, `newDraft`, `createSpecies`, `saveAndPublish`) instead of its own copies of them. The M1 suite was written before the M4 helpers. `publishedSpecies` now returns the published revision, not the saved draft (same `id` and `speciesId`). The self-review test's species is created by `createSpecies`, so its scientific name and identifier changed (still synthetic).
+
+**Frontend:**
+- `src/lib/iucn.ts`: `isThreatened` removed (used nowhere).
+- `src/components/ui/testimonial-globe.tsx`: the `export default` removed; `SpeciesGlobe` imports the named export.
+- `src/components/ui/scroll-cards.tsx` (owner's follow-up): the kit's unused `TOP_VALUES` constant and the `i` prop that `Card` never read are removed. These caused the 2 lint warnings that earlier entries mention. The map index still gives each card its `key`.
+
+**Docs:** ARCHITECTURE (`common` row).
+
+**Report findings left as they are:**
+- knip: about 40 exports (26 + 3 types in the backend, 8 + 2 types in the frontend) are used only inside their own file. Dropping their `export` keyword is optional and was not done.
+- knip false positives: `scripts/publish-drafts.mjs` (run by hand with `node`); `@nestjs/schematics` (named in `nest-cli.json`, needed only for `nest generate`); `_ContractAnchor` in the frontend's `iucn.ts` (ties the file to the generated contract on purpose).
+- jscpd: 1.3% duplicated lines in each repo before the fixes. The remaining clones (12 backend, 20 frontend) are CLI error-handling boilerplate, test setup and small form or admin-page patterns that share code without being worth merging.
+
+**Commands run, with results** (backend tests on Postgres.app `wild_test` through a scratchpad Jest config, because `.env.test` points at Docker's 5433, which was not running; the repo's `.env.test` was not changed):
+| Command | Result |
+|---|---|
+| `npx knip`, `npx jscpd` in both repos (report only, before the fixes) | backend: 1 unused file, 1 unused devDependency, 3 unlisted dependencies, 29 unused exports, 16 clones; frontend: 13 unused exports, 1 duplicate export, 20 clones |
+| backend: `npm run typecheck` | pass |
+| backend: `npm run lint` | pass |
+| backend: `npx jest --runInBand` (full suite) | **307/307 pass**, 20 suites |
+| backend: `npm run build` | pass |
+| frontend: `npm run typecheck` | pass |
+| frontend: `npm run lint` | pass (the 2 existing warnings in `scroll-cards.tsx`) |
+| frontend: `npm run build` | pass |
+| frontend, after the `scroll-cards.tsx` change: `npm run typecheck`, `npm run lint`, `npm run build` | pass; lint now reports **0 warnings** |
+| `npx knip`, `npx jscpd` again (after) | backend: the dependency findings are gone; 12 clones (the `canon` copy and the three publication-test copies are gone). Frontend: `isThreatened` and the duplicate export are gone |
+
+**Known gaps:**
+- The frontend e2e suite was not run. The only frontend changes remove code that nothing used, and typecheck and the production build pass.
+
 ## 2026-12-14: The owner's eagle, frog and butterfly in the threatened band (owner request, no milestone; D-090)
 
 **Frontend:**

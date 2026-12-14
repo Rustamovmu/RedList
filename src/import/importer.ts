@@ -3,6 +3,7 @@ import { validate } from 'class-validator';
 import { createHash } from 'node:crypto';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { audit } from '../common/audit';
+import { canon } from '../common/json';
 import { Db, Tx } from '../db/db.module';
 import * as s from '../db/schema';
 import { RevisionContentDto, SaveDraftDto } from '../editorial/dto';
@@ -68,20 +69,7 @@ class DryRunRollback extends Error {}
 
 // ---------- normalization ----------
 
-/** Canonical JSON: object keys sorted, null/undefined dropped. Arrays keep their order. */
-function canon(v: unknown): unknown {
-  if (Array.isArray(v)) return v.map(canon);
-  if (v && typeof v === 'object') {
-    const out: Record<string, unknown> = {};
-    for (const k of Object.keys(v as Record<string, unknown>).sort()) {
-      const x = (v as Record<string, unknown>)[k];
-      if (x !== null && x !== undefined) out[k] = canon(x);
-    }
-    return out;
-  }
-  return v;
-}
-const str = (v: unknown) => JSON.stringify(canon(v)) ?? 'null';
+const str =(v: unknown) => JSON.stringify(canon(v)) ?? 'null';
 const sortedBy = <T>(xs: T[]) => [...xs].map((x) => str(x)).sort();
 const hash = (v: string) => createHash('sha256').update(v).digest('hex');
 

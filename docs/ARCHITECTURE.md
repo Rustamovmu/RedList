@@ -92,7 +92,7 @@ Swagger UI: `/api/docs` (non-production only).
 |---|---|---|
 | `health` | liveness and readiness | **done** |
 | `db` | Drizzle connection and `schema.ts` | **done** |
-| `common` | error shape, request IDs, JSON (bigint as string) | **done** |
+| `common` | error shape, request IDs, JSON (bigint as string; `canon`, the canonical form both importers compare in) | **done** |
 | `cli` | migrate, seed-regions, seed-vocab, export-openapi, admin-create, staff-link, seed-fixtures, e2e-prepare, import, links-check, validate-catalogue, status-check | **done** (M4 added import, links-check and validate-catalogue; seed-vocab came with the batch-1 ecology on 2026-11-22; R1-L added status-check) |
 | `identity` | staff sessions, CSRF + Origin guard, roles, login throttle, device cookies, staff accounts and one-time links; visitor accounts with their own sessions, cookies and guard (`AccountGuard`), and the one sign-in form (`SignInController`, `StaffSignInService`) | **done** (M1; D-061 and D-062 on 2026-11-24; D-066 on 2026-11-25) |
 | `editorial` | revisions, editorial zod schema, checklist, publish transaction, audit, revalidation, sources | **done** (M1) |

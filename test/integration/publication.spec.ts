@@ -12,6 +12,7 @@ import { createApp } from '../../src/bootstrap';
 import { seedFixtures } from '../../src/cli/seed-fixtures';
 import { seedRegions } from '../../src/cli/seed-regions';
 import { Auth, authed, createStaff, freshDatabase, login } from '../helpers';
+import { Rev, workflow } from '../workflow';
 
 let app: INestApplication;
 let pool: Pool;
@@ -21,48 +22,15 @@ let sourceId: string;
 const http = () => request(app.getHttpServer());
 const loginReq = () => http().post('/api/v1/staff/auth/login');
 const pub = (slug: string) => http().get(`/api/v1/species/${slug}`);
+const wf = workflow(http);
+const { save, submit, publish, newDraft, createSpecies, saveAndPublish } = wf;
 
 /** Minimal content that passes the publication checklist. */
-const content = (overview: string) => ({
-  displayGroup: 'mammal',
-  editorial: { overview, population: { unknown: true } },
-  names: [{ language: 'en', name: 'Synthetic test animal', nameType: 'common', preferred: true }],
-  environments: ['terrestrial'],
-  assessments: [{ sourceId, scope: 'global', category: 'VU', trend: 'unknown', assessedOn: '2020-01-01' }],
-  populationEstimates: [],
-  regions: [],
-  ranges: [],
-  habitats: [],
-  threats: [],
-  citations: [{ sectionKey: 'overview', sourceId }],
-  media: [],
-  supportLinks: [],
-});
-
-type Rev = { id: string; speciesId: string; updatedAt: string; state: string };
-
-async function save(auth: Auth, rev: Rev, body: object, status = 200): Promise<Rev> {
-  const res = await authed(http().put(`/api/v1/staff/revisions/${rev.id}`), auth).send({ ...body, expectedUpdatedAt: rev.updatedAt });
-  expect(res.status).toBe(status);
-  return res.body;
-}
-const submit = (auth: Auth, id: string) => authed(http().post(`/api/v1/staff/revisions/${id}/submit`), auth);
-const publish = (auth: Auth, id: string) => authed(http().post(`/api/v1/staff/revisions/${id}/publish`), auth);
-const newDraft = async (auth: Auth, speciesId: string): Promise<Rev> =>
-  (await authed(http().post(`/api/v1/staff/species/${speciesId}/drafts`), auth).expect(201)).body;
+const content = (overview: string) => wf.content(overview, sourceId);
 
 /** Creates a species and publishes v1 with the given overview. */
 async function publishedSpecies(slug: string, overview: string): Promise<Rev> {
-  const draft: Rev = (
-    await authed(http().post('/api/v1/staff/species'), editor)
-      .send({ slug, acceptedScientificName: 'Fictus testus', rank: 'species', displayGroup: 'mammal' })
-      .expect(201)
-  ).body;
-  await authed(http().post(`/api/v1/staff/species/${draft.speciesId}/identifiers`), editor).send({ provider: 'fixture', externalId: slug }).expect(201);
-  const saved = await save(editor, draft, content(overview));
-  await submit(editor, saved.id).expect(200);
-  await publish(admin, saved.id).expect(200);
-  return saved;
+  return saveAndPublish(editor, admin, await createSpecies(editor, slug), content(overview));
 }
 
 beforeAll(async () => {
@@ -118,15 +86,7 @@ describe('draft → submit → publish', () => {
   });
 
   it('marks an admin publishing their own draft as self-reviewed', async () => {
-    const d: Rev = (
-      await authed(http().post('/api/v1/staff/species'), admin)
-        .send({ slug: 'fictus-solo', acceptedScientificName: 'Fictus solo', rank: 'species', displayGroup: 'fish' })
-        .expect(201)
-    ).body;
-    await authed(http().post(`/api/v1/staff/species/${d.speciesId}/identifiers`), admin).send({ provider: 'fixture', externalId: 'solo' }).expect(201);
-    const saved = await save(admin, d, content('Solo admin overview'));
-    await submit(admin, saved.id).expect(200);
-    await publish(admin, saved.id).expect(200);
+    await saveAndPublish(admin, admin, await createSpecies(admin, 'fictus-solo'), content('Solo admin overview'));
     expect((await pub('fictus-solo').expect(200)).body.review.selfReviewed).toBe(true);
   });
 
