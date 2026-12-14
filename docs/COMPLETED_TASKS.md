@@ -1,5 +1,28 @@
 # Completed tasks
 
+## 2026-12-14: The owner's eagle, frog and butterfly in the threatened band (owner request, no milestone; D-090)
+
+**Frontend:**
+- `public/band-animals/bird.webp`, `amphibian.webp`, `insect.webp`: cut-outs of the three photos the owner sent (bald eagle, lemur leaf frog, emerald swallowtail), made with Apple Vision on the owner's Mac, trimmed, at most 640 × 240, WebP with transparency (19–23 KB each).
+- `src/lib/band-animals.ts`: `BandAnimal` is a Commons photo (author, licence, source) or an owner-supplied photo (`supplied: 'owner'`, nothing recorded). New names, species and sizes for bird, amphibian and insect.
+- `src/app/credits/page.tsx`: owner-supplied animals read "Supplied by the site's owner · Author, licence and source not recorded · Background removed, resized", with no links. The section's introduction no longer says that every animal is from Commons.
+- `e2e/pages.spec.ts`: the band test also checks the bald eagle's row on /credits.
+
+**Docs:** DECISIONS D-090; launch/OWNER_REVIEW item 14 (launch blocker); DATA_SOURCES (band animals rows); ARCHITECTURE (home row).
+
+**Commands run, with results:**
+| Command | Result |
+|---|---|
+| frontend: `npm run typecheck` | pass |
+| frontend: `npm run lint` | pass (the 2 existing warnings in `scroll-cards.tsx`) |
+| frontend: `npx playwright test e2e/pages.spec.ts e2e/a11y-extra.spec.ts e2e/footer.spec.ts e2e/release.spec.ts` (`E2E_DATABASE_URL` → Postgres.app `wild_e2e`; includes the production build) | **39 passed, 3 skipped** (viewport-specific tests) |
+| Dev site at 1512 × 1000 and 360 × 800 (Playwright, installed Chrome) | new silhouettes at rest; eagle, frog and swallowtail build up on hover with their names; link names end "Pictured: Bald eagle." and so on; no horizontal overflow; no console errors; /credits lists the three as not recorded |
+
+**Known gaps:**
+- The three photos have no known author, licence or source: a launch blocker (OWNER_REVIEW item 14).
+- The rest of the e2e suite was not run.
+- On hover the name label covers part of the frog's head and the swallowtail's right wing (as it does the coral's tips).
+
 ## 2026-12-13: "Where they live" shows the oceanic whitetip (owner request, no milestone; D-089)
 
 **Frontend:**
