@@ -1381,3 +1381,94 @@ PLAN §3: "Add `pg_trgm` only when a failing test shows it is needed." Three new
 - The site shows "Not secure", and passwords cross the network unencrypted. The owner's admin password must be one used nowhere else. HTTPS can be added later for free with any host name (DEPLOYMENT "Without a domain").
 - A rights holder of one of the eight pictures could ask for its removal; the owner accepts that.
 - The `nginx_logs` volume is not backed up. Without the daily cron, logs are not deleted; DEPLOY_CHECKLIST lists the cron line.
+
+## D-093 The owner's server: port 4555, deployed from `main`, the catalogue published inside the API container (2026-12-14, owner request)
+**Context:** The owner is deploying on their own VPS by IP address (D-092). They asked for port 4555 and a step-by-step guide to run themselves. Three facts shaped that guide:
+- On GitHub, the default branch of both repos is `develop`, which is behind `main`:
+  - backend: `develop` is at 87c5ae3, `main` at 62066e8;
+  - frontend: `develop` is at 8d4bf58, `main` at e7e719a.
+  A plain `git clone` would deploy the code without D-092.
+- The first catalogue load, `scripts/publish-drafts.mjs`, needed Node 22 on the host. A fresh VPS usually has only what Docker needs.
+- The default `BACKUP_DIR=../backups` lands inside the backend checkout.
+
+**Decision:**
+- **Port 4555:** `HTTP_PORT=4555`, `HTTP_BIND=0.0.0.0`, `SITE_URL=http://<address>:4555`. The port lives only in the server's `deploy/.env.prod`; the repo's defaults are unchanged.
+- **The server checks out `main`** (`git clone --branch main`).
+- **The publish script runs inside the API container:**
+  - `compose cp` puts the script in `/tmp`;
+  - `exec -T` runs it with `API_URL=http://127.0.0.1:4000/api/v1`, `WEB_ORIGIN` equal to `SITE_URL`, and the admin password taken from the environment.
+
+  The host needs only Docker, git and cron. Running it from the host stays documented as the alternative.
+- **Backups go to `~/wildward/backups`,** outside both checkouts.
+- **`docs/launch/VPS_GUIDE.md` holds the whole procedure** for this server, with the output the rehearsal printed at each step. Commands that read the terminal (`read`, `sudo`, `docker compose exec`) come on their own or last in their block, so a pasted block cannot turn the next line into input.
+
+**Consequences:**
+- **Rehearsed on 2026-12-14** with the guide's exact commands, on a throwaway local project on port 4555 with the plain-HTTP settings:
+  - all services healthy;
+  - 177 countries, 29 marine areas, 21 habitats, 18 threats;
+  - imports of 3, 40, 40 and 100 species;
+  - `published 181; images approved 181; failed 0` in 4 s (with no Nginx in between, there are no 429 pauses);
+  - validation PASS;
+  - log rotation and backup ran;
+  - pages returned 200, and the sitemap listed 181 species on the port-4555 origin.
+- **Visitors type the port.** Changing it means changing `SITE_URL` and rebuilding (`up -d --build`), because the address is built into the web image.
+- **Publishing in the container skips only Nginx.** It still passes the API's session, CSRF and Origin checks, the publication checklist, the audit log and revalidation.
+- **Deployed on the real server on 2026-12-14** (COMPLETED_TASKS). The images built on its x86_64 host, and every check passed there.
+- **The admin account was created with a random password** that was never shown. It was used once by the publish script and then deleted. **The same day, the copy of the development database replaced it** with the owner's development admin (D-094).
+
+## D-094 The server starts from a copy of the development database (2026-12-14, owner request)
+**Context:** After the deployment (D-093), the owner asked to "move all of the things, sessions" from their development database to the server. The server had a fresh catalogue load at that point. Before they chose, the owner was told what would come along:
+- the six synthetic `fictus-*` species, with their test vocabulary and image;
+- four staff accounts:
+  - the owner's development admin, whose password was typed in a chat (COMPLETED_TASKS, 2026-11-26);
+  - a disabled walkthrough admin;
+  - two accounts without a password, "Fixture loader" and "Import CLI";
+- 21 species whose newer text (D-072: environments, sentence-case names, *Huso huso*'s preferred name) was only a draft in development but published on the server, so the server would go back to the older text;
+- sessions whose cookies belong to the development address.
+
+The alternatives were to keep the fresh load, or to copy only some parts. The owner chose the full copy.
+
+**Decision:**
+- **Copy everything, in the backup format.** Development runs PostgreSQL 18 and the server runs 16. pg_dump 16 cannot read a version 18 server, and the plain output of pg_dump 18 has lines that version 16 rejects (`\restrict`, `\unrestrict`, `SET transaction_timeout`). So the copy went through a temporary version 16 database:
+  1. The temporary database got the same migrations as the server.
+  2. It was loaded with development's data only (`--data-only --disable-triggers`, without `spatial_ref_sys` and the migration journal), with those three lines removed.
+  3. All 29 tables then had development's row counts.
+  4. pg_dump 16 wrote it as `db.dump`, next to `media.tar.gz` (707 image files) and a MANIFEST with sha256 sums. This is the layout `scripts/backup.sh` writes.
+- **On the server:** `scripts/backup.sh` first, as the rollback point, then `scripts/restore.sh <copy> --yes`. The temporary database was built by the same 10 migrations as the server's code, so no migration had to run.
+- **The temporary copies were deleted** on the Mac and on the server, after a new backup of the server had been taken and checked.
+
+**Consequences:**
+- The server holds the development data: 189 species, 256 revisions, 181 images, 4 staff accounts, and development's audit log and sessions.
+- **The public catalogue keeps the same 181 species:** the catalogue minus the two archived in D-046. The six fixtures were archived in development too. So no page, list, search, filter, sitemap, source or credit shows them, and their pages return 404.
+- **21 species show their older text** (for example "Beluga" and "Red Panda"). Their D-072 revision is a draft here, as it is in development. Publishing them is an owner action: D-072's `--only=` list, run inside the API container (D-093).
+- The owner's three unpublished drafts of 2026-11-20 came along and are still drafts.
+- **`validate:catalogue` failed one check:** "No synthetic fixtures in production", because of the 6 archived fixtures. The other five checks passed. **The same day, the owner had the fixtures removed from the server (D-095), and all six checks pass again.**
+- **The development admin's password now opens the live admin.** It was typed in a chat, so the owner should change it on `/admin/account`. The admin created at deployment (D-093) no longer exists.
+- **Sessions came along,** but their cookies belong to the development address. The owner signed in again on the server.
+- **Rollback:** restoring the backup taken just before the copy (`scripts/restore.sh <backup> --yes`) brings back the fresh catalogue load and loses everything done on the server since. Backup retention (14) deletes that backup after about two weeks of nightly backups.
+
+## D-095 The synthetic test species are removed from the server (2026-12-14, owner request)
+**Context:**
+- The copy of the development database (D-094) brought the six synthetic `fictus-*` species to the server. They were archived, so no public page showed them, but `validate:catalogue` failed "No synthetic fixtures in production".
+- The owner asked to remove them.
+- The application has no route that deletes a species, and the audit log is append-only.
+
+**Decision:**
+- **A single SQL transaction, rehearsed first.** It ran on a restore of the server's newest backup, then on the server after a fresh backup. In order, it:
+  1. refuses unless it finds exactly the six known `fictus-*` species, all archived;
+  2. writes one audit entry for each species and source it deletes (`species.delete`, `source.delete`), with no staff actor;
+  3. clears each species' live pointer, then deletes its identifiers, its revisions and the species. The revisions' content rows go with them (`ON DELETE CASCADE`);
+  4. deletes the two synthetic sources (the fixture source and the walkthrough source) and the six `fx-` habitat and threat codes. Their foreign keys are `RESTRICT`, so anything still in use would have stopped the transaction;
+  5. checks, before `COMMIT`, that no test species, codes or sources remain and that the live catalogue still has 181 species.
+- **Kept:**
+  - the 40 earlier audit entries about these species, because the log is append-only;
+  - the "Fixture loader" account (no password) and the disabled "Walkthrough admin". The log's entries reference them and cannot change, so the accounts cannot be deleted. Neither can sign in.
+- **On this database, no image, organization, support link or range belonged to the test species.** The media volume holds exactly the 707 files the database lists, so no file was removed.
+- **Only the server changed.** The development database keeps its fixtures, and no code changed.
+
+**Consequences:**
+- **The server now has 183 species and 249 revisions.** The live catalogue is unchanged, with the same 181 species.
+- **`validate:catalogue` passes all six checks again.**
+- The test species' pages still return 404. The sitemap, list, search, filters, sources and credits are as they were.
+- **A later copy from development would bring the fixtures back.** Running the same steps again would remove them.
+- **Rollback:** the backup taken just before the removal (`scripts/restore.sh <backup> --yes`).

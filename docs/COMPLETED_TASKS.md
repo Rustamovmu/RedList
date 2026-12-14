@@ -1,5 +1,197 @@
 # Completed tasks
 
+## 2026-12-14: The synthetic test species removed from the server (owner request, no milestone; D-095)
+
+After the database copy (D-094), the owner asked me to "remove the test species". The server only: no code changed, and the development database keeps its fixtures.
+
+**What I did:**
+1. **Inventory, read-only,** on a restore of the server's newest backup: everything tied to the six `fictus-*` species.
+   - 6 archived species, 7 published revisions, and 57 content rows: names, environments, assessments, estimates, regions, habitats, threats and citations.
+   - 6 fixture identifiers, 2 synthetic sources, and 3 `fx-` habitats and 3 `fx-` threats used by nothing else.
+   - No images, organizations, support links, ranges or import records.
+   - No other species or revision refers to them.
+   - The media volume holds exactly the 707 files the database lists.
+2. **The removal, one SQL transaction** (D-095), on that restore first:
+   - the row counts changed exactly as the inventory predicted, and 15 tables stayed the same;
+   - a second run refused ("expected the 6 archived test species, found 0") and changed nothing;
+   - `validate:catalogue` with `NODE_ENV=production` passed all six checks.
+3. **On the server:**
+   - the same read-only inventory matched the copy row for row;
+   - `scripts/backup.sh` ran, with checksums OK: the rollback point;
+   - then the removal ran. Its output and every count change were identical to the rehearsal.
+4. **Removed afterwards:** my helper files on the server, and the rehearsal database and the downloaded backup on the Mac.
+
+**Results on the server:**
+| Check | Result |
+|---|---|
+| Row counts | species 189 → 183; revisions 256 → 249; their content rows −57; identifiers −6; sources −2; habitats and threats −3 each; audit events +8 (one per deleted species and source). The other 15 tables are unchanged. |
+| `validate-catalogue.js` | **PASS**, all six checks: 181 species, 303 claims, 181 images, 16290 compare pairs, no synthetic fixtures. |
+| Public site, from the Mac | `/`, `/species`, two profiles, `/map`, `/compare`, `/about`, `/support`, `/sources`, `/credits`, `/sign-in`, `/sitemap.xml`, health and filters: 200. A profile image: 200 `image/webp`. |
+| The live catalogue | 181 species in the sitemap and in the species list, as before. No test codes in the filters, no synthetic sources, and the test species' pages still return 404. |
+| Other projects | Their 11 containers were identical before and after: same start times, no restarts. The Wildward stack was not restarted. |
+
+**Kept, by design:**
+- the 40 earlier audit entries about these species;
+- the "Fixture loader" (no password) and "Walkthrough admin" (disabled) accounts. The append-only log references them, so they cannot be deleted, and neither can sign in.
+
+## 2026-12-14: The server gets a copy of the development database (owner request, no milestone; D-094)
+
+The owner asked to "prepare a new database for the deployed application, and move all of the things, sessions on the database to the new one". I told them what would come along and what the server would lose (D-094), and they chose "Copy Mac DB to server". No code changed.
+
+**What I did:**
+- **On the Mac,** in a temporary database `wild_transfer` in the local Docker PostgreSQL 16 (port 5433):
+  - built it with `npm run db:migrate`;
+  - filled it with development's data:
+    - `pg_dump` 18 with `--data-only --disable-triggers --no-owner --no-privileges`, without `spatial_ref_sys` and the `drizzle` schema;
+    - the lines version 16 rejects removed with `sed`;
+    - loaded in one transaction (`psql -1 -v ON_ERROR_STOP=1`);
+  - checked: all 29 tables had development's row counts;
+  - wrote the copy in the backup layout:
+    - `pg_dump` 16 `--format=custom` into `db.dump`;
+    - the media folder into `media.tar.gz`;
+    - a MANIFEST with counts and sha256 sums.
+- **Upload:** `scp` into the server's backups folder. The sha256 sums matched there.
+- **On the server:**
+  - `scripts/backup.sh`, as the rollback point: 181 published, 2 staff users, 707 image files;
+  - `scripts/restore.sh <copy> --yes`: sums OK, database recreated, media replaced, services healthy.
+- **Afterwards:**
+  - another `scripts/backup.sh`: checksums OK;
+  - deleted the uploaded copy and my helper scripts on the server;
+  - deleted the transfer files and the `wild_transfer` database on the Mac.
+
+**Checks:**
+| Check | Result |
+|---|---|
+| Row counts, server against development | Identical, except audit events, staff devices and staff sessions: one more each, from the owner's sign-in right after the restore. |
+| That sign-in | The owner's admin, from the same address as my SSH session, in Chrome on a Mac. The five failed attempts before it came before the copy, when the server still had its own admin. No other address tried to sign in or opened a staff route. |
+| Public pages | `/`, `/species`, `/map`, `/compare`, `/about`, `/support`, `/sources`, `/credits`, `/methodology`, `/sign-in`, `/sitemap.xml` and a profile with its images: 200. |
+| Public species | 181: exactly the catalogue minus the two archived in D-046. |
+| Fixtures and archived species | `fictus-exemplaris`, `fictus-walkthrough`, `acropora-palmata` and `dryococelus-australis` return 404. The sitemap, species search, filters, sources and credits show no test data. |
+| `validate-catalogue.js` | **FAIL**, one check: "No synthetic fixtures in production", for the 6 archived fixtures. The other five pass (181 species, 303 claims, 181 images). |
+| Other projects | Their 11 containers were all started on 7 December or earlier, with no restarts. |
+| The stack | db, api, web and nginx healthy; migrate exited 0. |
+
+**Staff accounts now:**
+- the owner's development admin, with a password;
+- a walkthrough admin, disabled on 2026-11-20;
+- "Fixture loader" and "Import CLI", both without a password.
+
+**Not repeated after the copy:** the headless Chrome check. Only data changed, not code.
+
+**Left for the owner:**
+- **Change the admin password on `/admin/account`.** The development password, typed in a chat on 2026-11-26, now opens the live admin.
+- **Publish the 21 D-072 drafts** when you want the newer text live: D-072's `--only=` list, run inside the API container (D-093).
+- **Decide on the six fixtures:** keep them archived and accept the failing check, or remove them from the server. *Done the same day: removed (D-095).*
+- **Roll back if you want to:** run `scripts/restore.sh` with the backup taken just before the copy.
+
+## 2026-12-14: Deployed on the owner's VPS, port 4555 (owner request, no milestone; D-093)
+
+The owner ran VPS_GUIDE steps 1–8 in their own SSH session:
+- cloned `main`: backend 62066e8, frontend e7e719a;
+- copied the basemap with `scp`;
+- wrote `deploy/.env.prod`;
+- built and started the stack, and loaded the reference data.
+
+They then asked me to finish it myself, "but do not touch other projects". I connected with a separate deploy key that the owner added on the server. It is limited (`restrict`) and expires on 2026-12-21.
+
+**The server:**
+- shared Ubuntu 24.04 x86_64, with 2 CPUs, 7.8 GB of memory and 24 GB of disk free;
+- Docker 29.9.1 and Compose v5.6.0;
+- other Docker projects already running.
+
+A read-only check came first. Port 4555 was used only by this stack, and the deploying user's crontab was empty.
+
+**What I did, only in `~/wildward` and in the compose project `wildward`:**
+- **Step 9, the admin account,** for the owner's email.
+  - It got a random password: made on the server, never printed, kept only in a file that user alone could read, and deleted right after publishing.
+  - The owner sets their own password with a one-time link they print in their own terminal (`staff-link.js`). It never passes through the chat.
+- **Step 10, imports:** 3, 40, 40 and 100 species, with the same change counts as the rehearsal.
+- **Step 11, publish inside the API container:** `published 181; images approved 181; failed 0`.
+- **Step 12, `validate-catalogue`:** PASS (181 species, 303 cited claims, 181 licensed images, no fixtures).
+- **Step 14:**
+  - `rotate-logs.sh` ran;
+  - `backup.sh` ran: 181 published, 707 image files, in `~/wildward/backups`;
+  - two cron lines, at midnight and 03:15 UTC.
+- **Removed afterwards:** my step scripts, the password file, and the copy of `publish-drafts.mjs` in the container.
+
+**Checks from outside the server (the Mac, over the internet):**
+- **These pages return 200:**
+  - `/`, `/species`, `/species/panthera-uncia`, `/map`, `/compare`, `/about`, `/privacy`, `/terms`, `/credits`, `/sign-in`;
+  - `/sitemap.xml` and `/robots.txt`;
+  - the health check.
+- **Hidden routes:** `/api/docs` and `/api/revalidate` (GET and POST) return 404.
+- **Sitemap:** it lists 181 species on the site's address, and `robots.txt` points to it.
+- **Headers:** the CSP has a nonce. COOP and HSTS are absent, as intended on plain HTTP.
+- **Headless Chrome:**
+  - no console errors;
+  - no requests to other sites;
+  - the map draws from the self-hosted basemap (200 and 206 responses);
+  - every image loads after scrolling, and the 11 band pictures each return 200;
+  - Privacy shows "deleted after 14 days" and the HTTP notice;
+  - About and Terms link to the owner's GitHub.
+- **Other projects:** the before and after snapshots match.
+  - The same containers, with the same uptimes: none was restarted.
+  - The same networks, volumes and listening ports.
+
+**Staff accounts:** there are two. One is the owner's admin. The other is "Import CLI", an editor with no password that the import creates as the author of the drafts. It cannot sign in.
+
+**Found:** a script piped into `ssh host 'bash -s'` stops after its first `docker compose exec`. The exec reads the rest of the script from stdin.
+- Only the vocabulary seed had run, and it is idempotent; I checked that nothing else had happened.
+- I then uploaded the scripts to the server and ran them with stdin from `/dev/null`.
+
+**Left for the owner:**
+- Set the admin password with the one-time link, sign in, and check `/admin` and the plain-HTTP cookies (DEPLOY_CHECKLIST E).
+- Watch the logs on the first day (F).
+- Remove the deploy key when it is no longer needed, or let it expire.
+
+## 2026-12-14: A step-by-step guide for deploying to the owner's VPS on port 4555 (owner request, no milestone; D-093)
+
+The owner is logged in to their VPS and asked for port 4555 and a step-by-step guide that they run themselves. I did not connect to the server.
+
+**What changed (docs only):**
+- **New `docs/launch/VPS_GUIDE.md`:**
+  - 14 steps, from checking the server to the cron lines;
+  - for each step, what it does and the output the rehearsal printed;
+  - updating, everyday commands and troubleshooting.
+- **`docs/DEPLOYMENT.md`:**
+  - "Content" now shows publishing from inside the API container, so the host needs no Node.
+  - "Without a domain" names the owner's port and the guide.
+- **`docs/launch/DEPLOY_CHECKLIST.md`:**
+  - the D-092 commits ticked;
+  - deploy from `main`;
+  - Node no longer needed;
+  - port 4555 and its firewall rule;
+  - the basemap copied by `scp`;
+  - the guide referenced.
+- **Other docs:** D-093 in `docs/DECISIONS.md`; the guide added to the `docs/launch/` row of `docs/ARCHITECTURE.md`.
+
+**Found while preparing it:** on GitHub, the default branch of both repos is `develop` (87c5ae3 / 8d4bf58), which is behind `main` (62066e8 / e7e719a). The guide clones with `--branch main`.
+
+**Commands run, with results.** The guide's exact commands ran on a local throwaway project, `wildward-rehearsal`: port 4555 bound to 127.0.0.1, the plain-HTTP settings, `COOKIE_SECURE=false`.
+- **`./deploy/compose.sh up -d --build --wait`:** pass. db, api, web and nginx healthy; migrate `Exited (0)`; `/api/v1/health/ready` returned `{"status":"ok","postgis":"3.4 …"}`.
+- **`seed-regions.js` and `seed-vocab.js`:** 177 countries and 29 marine areas; 21 habitats and 18 threats.
+- **`admin-create.js`,** with `-e ADMIN_PASSWORD` passed from the shell: admin created.
+- **Imports, dry run then apply:** 3, 40, 40 and 100 species.
+- **`publish-drafts.mjs` inside the API container:** dry run fine; then `published 181; images approved 181; failed 0` in 4 s.
+- **`validate-catalogue.js`:** PASS (181 species, 303 cited claims, 181 licensed images).
+- **`scripts/rotate-logs.sh`:** rotated.
+- **`scripts/backup.sh`:** done; `species_published=181`; 82 MB.
+- **Pages through Nginx on 4555:** `/`, `/species`, `/species/panthera-uncia`, `/map`, `/about`, `/sign-in` and `/sitemap.xml` returned 200. The sitemap lists 181 species on the 4555 origin.
+- **Sizes, for the guide's disk estimate:**
+  - images: api 637 MB, web 569 MB, postgis 887 MB, nginx 93 MB;
+  - database 27 MB;
+  - media 70 MB.
+- **Removed afterwards:**
+  - the stack and its volumes (`down -v` on the rehearsal project only);
+  - both built images;
+  - `deploy/.env.rehearsal`, the scratch password and the backup.
+- **Not re-run:** typecheck, lint, tests and e2e, because no code changed. They last passed on 62066e8 / e7e719a, in CI.
+
+**Known gaps:**
+- **Not deployed yet.** The server's system, memory, disk and firewall are unknown; the guide's step 1 checks them.
+- **Images built only on arm64.** The rehearsal ran on arm64 macOS. The production images have not been built on an x86_64 host; CI builds the apps there, not the images.
+- **Plain-HTTP sign-in on a real address** was checked in the D-092 rehearsal, not in this one. This rehearsal used 127.0.0.1, which Chrome treats as secure.
+
 ## 2026-12-14: The owner's launch decisions: GitHub as operator, 14-day logs, plain HTTP on the owner's server by IP (owner request, no milestone; D-092)
 
 The owner answered OWNER_REVIEW: the site is their resume and portfolio project, nobody else uses it, and they want it deployed on their VPS with no domain. Decisions as recorded in D-092:

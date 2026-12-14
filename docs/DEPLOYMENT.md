@@ -95,7 +95,7 @@ Choose one option:
 - **TLS in this container.** Get a certificate (for example with certbot on the host, which is free). Set `NGINX_SITE_CONF=./nginx/https.conf`, replace `example.org` in that file, uncomment the 443 port and the `/etc/letsencrypt` mount in `docker-compose.prod.yml`, and set `HTTP_BIND=0.0.0.0`. HSTS starts at one day: raise it to a year once HTTPS has worked for a while. The config passed `nginx -t` with a test certificate, but it has not served real traffic.
 
 ### Without a domain (plain HTTP on the server's address)
-The owner's choice for this project (D-092): the site is reached at the server's IP address, with no domain and so no certificate.
+The owner's choice for this project (D-092): the site is reached at the server's IP address, with no domain and so no certificate. The owner's server uses port 4555 (D-093). The whole procedure for that server, one command at a time, is `docs/launch/VPS_GUIDE.md`.
 - **Settings in `deploy/.env.prod`:**
   - `SITE_URL=http://<server address>`, with `:<port>` unless the port is 80
   - `COOKIE_SECURE=false`
@@ -122,7 +122,22 @@ for f in pilot batch-1 batch-2 batch-3; do
   ./deploy/compose.sh exec api node dist/cli/import.js catalogue/$f.json --apply
 done
 ```
-Then approve the images and publish the drafts from the host, through Nginx, with the normal checklist, audit log and revalidation. The script needs Node 22 on the host; it asks for the admin password without echoing it. `--approve-media` is an admin review decision: the images' licences and creators were checked when the import files were made (D-047, D-069). `--skip` leaves out the two profiles without a photo that the dev catalogue keeps archived (D-046).
+Then approve the images and publish the drafts with `scripts/publish-drafts.mjs`. It goes through the staff API, so the checklist, audit log and revalidation all run. `--approve-media` is an admin review decision: the images' licences and creators were checked when the import files were made (D-047, D-069). `--skip` leaves out the two profiles without a photo that the dev catalogue keeps archived (D-046).
+
+**Inside the API container: the host needs no Node** (D-093; rehearsed on 2026-12-14, published 181 in 4 s).
+- The script talks to the API directly, not through Nginx.
+- With `-T` it has no terminal, so it takes the password from the environment. Type the `read` line on its own: in a pasted block, the next line would become the password.
+```bash
+./deploy/compose.sh cp scripts/publish-drafts.mjs api:/tmp/publish-drafts.mjs
+read -rsp 'Admin password: ' ADMIN_PASSWORD; echo; export ADMIN_PASSWORD
+```
+```bash
+./deploy/compose.sh exec -T -e API_URL=http://127.0.0.1:4000/api/v1 -e WEB_ORIGIN=https://your.site -e ADMIN_EMAIL=you@example.org -e ADMIN_PASSWORD \
+  api node /tmp/publish-drafts.mjs --approve-media --skip=acropora-palmata,dryococelus-australis
+```
+Then `unset ADMIN_PASSWORD`. The copy in `/tmp` goes away when the container is recreated.
+
+**From the host, through Nginx:** needs Node 22 on the host. The script asks for the admin password without echoing it.
 ```bash
 export API_URL=http://127.0.0.1:8080/api/v1 WEB_ORIGIN=https://your.site ADMIN_EMAIL=you@example.org
 node scripts/publish-drafts.mjs --dry-run --skip=acropora-palmata,dryococelus-australis

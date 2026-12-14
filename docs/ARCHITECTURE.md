@@ -113,4 +113,4 @@ Swagger UI: `/api/docs` (non-production only).
 | `scripts/backup.sh`, `scripts/restore.sh` | PostgreSQL + media backup and restore, rehearsed | **done** (M5) |
 | `scripts/rotate-logs.sh`, `deploy/nginx/logs.conf` | Nginx request and error logs in the `nginx_logs` volume, rotated daily from cron, deleted after 14 days | **done** (2026-12-14, D-092) |
 | `.github/workflows/ci.yml` (both repos) | CI on standard GitHub-hosted runners (D-033) | **done** (R1-L); first run on the owner's push |
-| `docs/launch/` | launch-readiness sheets and checklists for people to run: STATUS_CHECK, A11Y_MANUAL_CHECK, USER_TASKS, OWNER_REVIEW, DEPLOY_CHECKLIST (the launch day itself) | **done** (R1-L; DEPLOY_CHECKLIST 2026-12-14, D-091) |
+| `docs/launch/` | launch-readiness sheets and checklists for people to run: STATUS_CHECK, A11Y_MANUAL_CHECK, USER_TASKS, OWNER_REVIEW, DEPLOY_CHECKLIST (the launch day itself), VPS_GUIDE (the owner's server, step by step) | **done** (R1-L; DEPLOY_CHECKLIST 2026-12-14, D-091; VPS_GUIDE 2026-12-14, D-093) |
