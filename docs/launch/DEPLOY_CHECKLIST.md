@@ -4,9 +4,8 @@
 
 **Who:** the owner, or whoever runs the server for them. **What it is:** the steps and checks for the first public deployment, in order. The commands are in `docs/DEPLOYMENT.md`; this list says what must be true at each step, and what the 2026-12-14 rehearsal saw, so you know what a good result looks like.
 
-**State on 2026-12-14: deployed** on the owner's VPS, port 4555 (COMPLETED_TASKS, D-093). **The same day, at the owner's request, the server's database was replaced by a copy of the development database (D-094), and the synthetic test species that came with it were removed (D-095).** Left for the owner:
+**State on 2026-12-14: deployed** on the owner's VPS, port 4555 (COMPLETED_TASKS, D-093). **The same day, at the owner's request, the server's database was replaced by a copy of the development database (D-094), and the synthetic test species that came with it were removed (D-095). The 21 D-072 drafts were then published (D-096).** Left for the owner:
 - change the admin password on `/admin/account`, because the development password now opens the live admin (section E);
-- publish the 21 D-072 drafts (D-094);
 - the first-day watch (F).
 
 Before the deployment, all checks passed (backend tests, frontend e2e, `validate:catalogue`), and the stack was rehearsed locally:

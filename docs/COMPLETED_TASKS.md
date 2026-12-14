@@ -1,5 +1,43 @@
 # Completed tasks
 
+## 2026-12-14: My deploy key removed from the server (owner request, no milestone)
+
+The owner asked: "remove your ssh key from the server".
+- **On the server:** I removed the key's line from the deploying user's `authorized_keys`, matching the key itself, not just its comment.
+  - The owner's own key stays.
+  - The new file replaced the old one in a single rename and kept its permissions (`600`).
+  - The script refused to change anything unless exactly one line held the key.
+- **Checked:** a new connection with the key is refused ("Permission denied").
+- **On the Mac:** I deleted the key pair and my connection helper.
+- **From now on,** server work needs the owner's own SSH session.
+
+## 2026-12-14: The 21 D-072 drafts published on the server (owner request, no milestone; D-096)
+
+The owner asked me to "publish the 21 drafts yourself". This changed the server only: no code changed.
+
+**What I did, on the server:**
+- **First attempt:**
+  - The preconditions held: the newest revision of all 21 was an Import CLI draft.
+  - `scripts/backup.sh` ran, with checksums OK. This backup is the rollback point.
+  - A temporary admin was created. Then the script stopped: `| head -n 1` cut off the account command's output, and under `pipefail` the broken pipe stopped the script. Reproduced locally: exit 141.
+  - The trap closed the account. Nothing was published.
+- **Second run,** with the bug fixed and a new temporary account:
+  - the publish script was copied into the API container before the account was created;
+  - the dry run listed exactly the 21;
+  - the real run printed `published 21; images approved 0; failed 0`;
+  - the account was closed: disabled, password removed, no open sessions and no remembered browsers;
+  - my helper files were removed.
+
+**Results:**
+| Check | Result |
+|---|---|
+| The 21 species | Live at their newest version (v3). |
+| Still drafts | Only the owner's three of 2026-11-20: `ambystoma-mexicanum` v2, `eretmochelys-imbricata` v2 and `panthera-uncia` v3. |
+| `validate-catalogue.js` | **PASS**, all six checks. |
+| From the Mac | The API now gives "Great sturgeon" for *Huso huso*, "Red panda" for *Ailurus fulgens* and "Emperor penguin" for *Aptenodytes forsteri*. The public *Huso huso* page shows the new name. The sitemap lists 181 species. |
+| Temporary accounts | Both are disabled and have no password. |
+| Other projects | Their 11 containers were identical before and after. |
+
 ## 2026-12-14: The synthetic test species removed from the server (owner request, no milestone; D-095)
 
 After the database copy (D-094), the owner asked me to "remove the test species". The server only: no code changed, and the development database keeps its fixtures.
@@ -80,7 +118,7 @@ The owner asked to "prepare a new database for the deployed application, and mov
 
 **Left for the owner:**
 - **Change the admin password on `/admin/account`.** The development password, typed in a chat on 2026-11-26, now opens the live admin.
-- **Publish the 21 D-072 drafts** when you want the newer text live: D-072's `--only=` list, run inside the API container (D-093).
+- **Publish the 21 D-072 drafts** when you want the newer text live: D-072's `--only=` list, run inside the API container (D-093). *Done the same day, at the owner's request (D-096).*
 - **Decide on the six fixtures:** keep them archived and accept the failing check, or remove them from the server. *Done the same day: removed (D-095).*
 - **Roll back if you want to:** run `scripts/restore.sh` with the backup taken just before the copy.
 
@@ -142,7 +180,7 @@ A read-only check came first. Port 4555 was used only by this stack, and the dep
 **Left for the owner:**
 - Set the admin password with the one-time link, sign in, and check `/admin` and the plain-HTTP cookies (DEPLOY_CHECKLIST E).
 - Watch the logs on the first day (F).
-- Remove the deploy key when it is no longer needed, or let it expire.
+- Remove the deploy key when it is no longer needed, or let it expire. *Removed the same day, at the owner's request.*
 
 ## 2026-12-14: A step-by-step guide for deploying to the owner's VPS on port 4555 (owner request, no milestone; D-093)
 

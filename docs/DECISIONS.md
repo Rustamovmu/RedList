@@ -1440,7 +1440,7 @@ The alternatives were to keep the fresh load, or to copy only some parts. The ow
 **Consequences:**
 - The server holds the development data: 189 species, 256 revisions, 181 images, 4 staff accounts, and development's audit log and sessions.
 - **The public catalogue keeps the same 181 species:** the catalogue minus the two archived in D-046. The six fixtures were archived in development too. So no page, list, search, filter, sitemap, source or credit shows them, and their pages return 404.
-- **21 species show their older text** (for example "Beluga" and "Red Panda"). Their D-072 revision is a draft here, as it is in development. Publishing them is an owner action: D-072's `--only=` list, run inside the API container (D-093).
+- **21 species show their older text** (for example "Beluga" and "Red Panda"). Their D-072 revision is a draft here, as it is in development. Publishing them is an owner action: D-072's `--only=` list, run inside the API container (D-093). **Published the same day, at the owner's request (D-096).**
 - The owner's three unpublished drafts of 2026-11-20 came along and are still drafts.
 - **`validate:catalogue` failed one check:** "No synthetic fixtures in production", because of the 6 archived fixtures. The other five checks passed. **The same day, the owner had the fixtures removed from the server (D-095), and all six checks pass again.**
 - **The development admin's password now opens the live admin.** It was typed in a chat, so the owner should change it on `/admin/account`. The admin created at deployment (D-093) no longer exists.
@@ -1472,3 +1472,27 @@ The alternatives were to keep the fresh load, or to copy only some parts. The ow
 - The test species' pages still return 404. The sitemap, list, search, filters, sources and credits are as they were.
 - **A later copy from development would bring the fixtures back.** Running the same steps again would remove them.
 - **Rollback:** the backup taken just before the removal (`scripts/restore.sh <backup> --yes`).
+
+## D-096 The 21 D-072 drafts are published on the server through a temporary admin account (2026-12-14, owner request)
+**Context:**
+- After the copy (D-094), 21 species showed their older text, because their D-072 revision was a draft.
+- The owner asked me to publish them myself.
+- Publishing goes through the staff API (`scripts/publish-drafts.mjs`), which signs in as an admin. The owner's password must not pass through the chat, and no one else's account should be used.
+
+**Decision:**
+- **A temporary admin account for a single run,** as for the first catalogue load (D-093):
+  - created on the server with `admin-create.js`, with a random password that existed only in the running script's memory;
+  - `publish-drafts.mjs --only=<D-072's 21 slugs>` run inside the API container: first a dry run, which had to list exactly those 21, then the real run;
+  - closed straight away, as the admin page's "disable" does it: account disabled, sessions revoked, remembered browsers forgotten and unused links spent. In addition, its password was removed, and a `staff.disable` audit entry was written. A shell trap closed the account even if a step failed.
+- **The owner's three drafts of 2026-11-20 were left alone.**
+- **There are two such accounts, "Publish run" and "Publish run 2", both closed.**
+  - The first attempt stopped right after creating its account. The script cut that command's output short (`| head -n 1`), and under `set -o pipefail` the broken pipe (exit 141, reproduced locally) stopped the script.
+  - The trap closed the account and nothing was published.
+  - The second run used a new account.
+- **Both accounts stay, closed,** like the test accounts in D-095: the append-only audit log references them.
+
+**Consequences:**
+- The 21 species show their D-072 text, for example "Great sturgeon", "Red panda" and "Emperor penguin". Public pages name only the reviewer's role, an admin.
+- `validate:catalogue` passes all six checks.
+- **Rollback:** the backup taken at the start of the first attempt.
+- **For scripts that run with `set -o pipefail`:** never cut a command's output short with `head`. Write the output to a file and read that.
